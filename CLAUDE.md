@@ -21,6 +21,7 @@ Sistema para acompanhar jogos, horas e conquistas (Steam, RetroAchievements, Xbo
 ## Comandos
 - `make dev`: sobe Postgres e backend (Docker Compose, build da imagem; migrations rodam no startup; `GET localhost:8080/health`). Config opcional: `cp env.example .env`.
 - `make test`: `go test ./...` em `backend/`.
+- `make lint-api`: valida `docs/openapi.yaml` (precisa de Node; usa `npx @redocly/cli@2.93.0`).
 
 ## Skills e fluxo
 - Fluxo: `grill-me` (esclarecer) → `openspec-propose` → implementar → `ship-changes` (apply → verify → code-review → archive).

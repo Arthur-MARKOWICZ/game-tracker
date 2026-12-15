@@ -1,0 +1,53 @@
+# Spec Delta
+
+## Purpose
+
+Define o contrato HTTP entre backend, web e mobile em um único arquivo OpenAPI, para que os clientes e o servidor sejam construídos contra a mesma especificação.
+
+## ADDED Requirements
+
+### Requirement: Contrato OpenAPI válido
+O repositório SHALL conter `docs/openapi.yaml` em OpenAPI 3.x que passa na validação de `make lint-api` sem erros.
+
+#### Scenario: Contrato válido
+- **WHEN** `make lint-api` é executado
+- **THEN** o comando termina com código 0
+
+#### Scenario: Contrato inválido
+- **WHEN** o YAML contém uma referência `$ref` inexistente
+- **THEN** `make lint-api` termina com código diferente de zero
+
+### Requirement: Cobertura da Fase 1
+O contrato MUST descrever os endpoints: `GET /health`, início e callback do login Steam, logout, perfil do usuário autenticado, lista de jogos, conquistas de um jogo e histórico de horas de um jogo.
+
+#### Scenario: Endpoints presentes
+- **WHEN** os caminhos do contrato são listados
+- **THEN** existe uma operação para cada endpoint da Fase 1, cada uma com respostas de sucesso e de erro descritas
+
+### Requirement: Autenticação por sessão
+O contrato SHALL declarar um esquema de segurança por cookie de sessão, exigido em todos os endpoints exceto `/health` e o fluxo de login.
+
+#### Scenario: Endpoint protegido
+- **WHEN** um endpoint de perfil ou jogos é consultado no contrato
+- **THEN** ele declara o cookie de sessão como segurança e uma resposta 401
+
+### Requirement: Aviso de perfil Steam privado
+O perfil do usuário MUST informar se os detalhes de jogos da Steam estão públicos, para que os clientes exibam o aviso no primeiro login.
+
+#### Scenario: Perfil com detalhes privados
+- **WHEN** o schema do perfil é consultado
+- **THEN** há um campo booleano que indica se os "Detalhes do jogo" estão públicos
+
+### Requirement: Lista de jogos filtrável e ordenável
+A operação de lista de jogos SHALL aceitar filtro (`completed` para 100% de conquistas, `playing` para jogando agora) e ordenação, e cada jogo MUST trazer horas totais e percentual de conquistas.
+
+#### Scenario: Parâmetros documentados
+- **WHEN** a operação de lista de jogos é consultada
+- **THEN** os parâmetros de filtro e ordenação estão definidos com seus valores permitidos, e o schema do jogo inclui horas e percentual de conquistas
+
+### Requirement: Formato único de erro
+Todas as respostas de erro do contrato, exceto o 503 de `/health` (que mantém `{"status":"unavailable"}`), SHALL usar o mesmo schema, com código e mensagem.
+
+#### Scenario: Erro padronizado
+- **WHEN** qualquer resposta 4xx ou 5xx, exceto o 503 de `/health`, é consultada no contrato
+- **THEN** ela referencia o schema de erro compartilhado

@@ -1,0 +1,233 @@
+openapi: 3.0.3
+info:
+  title: game-tracker API
+  version: 0.1.0
+  description: Contrato da API (Fase 1 - Steam). Muda antes do código.
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: system
+  - name: auth
+  - name: user
+  - name: games
+security:
+  - sessionCookie: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [system]
+      summary: Saúde do servidor e do Postgres
+      security: []
+      responses:
+        "200":
+          description: Banco acessível
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+        "503":
+          description: Banco indisponível
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [unavailable] }
+  /auth/steam/login:
+    get:
+      operationId: steamLogin
+      tags: [auth]
+      summary: Inicia o login Steam OpenID
+      security: []
+      responses:
+        "302":
+          description: Redireciona para a Steam
+          headers:
+            Location: { schema: { type: string, format: uri } }
+        "500": { $ref: "#/components/responses/Error" }
+  /auth/steam/callback:
+    get:
+      operationId: steamCallback
+      tags: [auth]
+      summary: Retorno da Steam; cria a sessão
+      description: Recebe os parâmetros `openid.*` da Steam, valida, cria o usuário se novo e define o cookie de sessão.
+      security: []
+      responses:
+        "302":
+          description: Redireciona para a web com a sessão criada
+          headers:
+            Set-Cookie: { schema: { type: string } }
+            Location: { schema: { type: string } }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Encerra a sessão
+      description: O cookie de sessão deve ser SameSite=Lax (ou Strict) e HttpOnly, o que protege este POST contra CSRF.
+      responses:
+        "204": { description: Sessão encerrada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /me:
+    get:
+      operationId: getMe
+      tags: [user]
+      summary: Perfil do usuário autenticado
+      responses:
+        "200":
+          description: Perfil
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /games:
+    get:
+      operationId: listGames
+      tags: [games]
+      summary: Jogos do usuário com horas e % de conquistas
+      parameters:
+        - name: filter
+          in: query
+          schema: { type: string, enum: [completed, playing] }
+          description: "`completed` = 100% das conquistas; `playing` = jogado recentemente."
+        - name: sort
+          in: query
+          schema: { type: string, enum: [name, hours, completion], default: name }
+        - name: order
+          in: query
+          schema: { type: string, enum: [asc, desc], default: asc }
+      responses:
+        "200":
+          description: Lista de jogos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Game" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /games/{gameId}/achievements:
+    get:
+      operationId: listAchievements
+      tags: [games]
+      summary: Conquistas de um jogo
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      responses:
+        "200":
+          description: Conquistas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Achievement" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /games/{gameId}/playtime:
+    get:
+      operationId: listPlaytime
+      tags: [games]
+      summary: Histórico de horas de um jogo (snapshots)
+      parameters:
+        - $ref: "#/components/parameters/GameId"
+      responses:
+        "200":
+          description: Pontos em ordem cronológica
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PlaytimePoint" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+  parameters:
+    GameId:
+      name: gameId
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Error:
+      description: Requisição inválida ou falha do servidor
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Sem sessão válida
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Jogo não encontrado para este usuário
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: unauthorized }
+            message: { type: string }
+    User:
+      type: object
+      required: [id, steamId, displayName, gameDetailsPublic]
+      properties:
+        id: { type: string }
+        steamId: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri }
+        gameDetailsPublic:
+          type: boolean
+          description: Falso se o perfil Steam não tem "Detalhes do jogo" público; os clientes devem avisar.
+    Game:
+      type: object
+      required: [id, provider, name, hoursPlayed, playingNow]
+      properties:
+        id: { type: string }
+        provider: { type: string, enum: [steam] }
+        name: { type: string }
+        imageUrl: { type: string, format: uri }
+        hoursPlayed: { type: number, format: float, minimum: 0 }
+        playingNow: { type: boolean }
+        achievementsUnlocked: { type: integer, minimum: 0 }
+        achievementsTotal: { type: integer, minimum: 0 }
+        completionPercent:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: Nulo quando o jogo não tem conquistas.
+    Achievement:
+      type: object
+      required: [id, name, unlocked]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        iconUrl: { type: string, format: uri }
+        unlocked: { type: boolean }
+        unlockedAt: { type: string, format: date-time, nullable: true }
+    PlaytimePoint:
+      type: object
+      required: [capturedAt, hoursPlayed]
+      properties:
+        capturedAt: { type: string, format: date-time }
+        hoursPlayed: { type: number, format: float, minimum: 0 }
