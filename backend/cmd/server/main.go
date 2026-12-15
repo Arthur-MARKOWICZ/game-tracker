@@ -1,0 +1,57 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Arthur-MARKOWICZ/game-tracker/backend/migrations"
+)
+
+func main() {
+	cfg, err := loadConfig(os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := runMigrations(cfg.databaseURL); err != nil {
+		log.Fatalf("migrations: %v", err)
+	}
+	pool, err := pgxpool.New(context.Background(), cfg.databaseURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", healthHandler(pool))
+	log.Printf("listening on :%s", cfg.port)
+	// shortcut: sem graceful shutdown, adicionar quando houver requisições longas
+	srv := &http.Server{Addr: ":" + cfg.port, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	log.Fatal(srv.ListenAndServe())
+}
+
+func runMigrations(databaseURL string) error {
+	src, err := iofs.New(migrations.FS, ".")
+	if err != nil {
+		return err
+	}
+	// o driver pgx/v5 do golang-migrate registra o esquema "pgx5"
+	url := "pgx5://" + strings.TrimPrefix(strings.TrimPrefix(databaseURL, "postgresql://"), "postgres://")
+	m, err := migrate.NewWithSourceInstance("iofs", src, url)
+	if err != nil {
+		return err
+	}
+	defer m.Close()
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return err
+	}
+	return nil
+}

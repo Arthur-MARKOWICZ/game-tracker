@@ -1,8 +1,8 @@
 .PHONY: dev test
 
 dev:
-	docker compose up -d --wait
+	docker compose up -d --build --wait
 
-# shortcut: placeholder, cada módulo passa a rodar seus testes quando existirem
+# shortcut: só o backend tem testes; adicionar web/desktop/mobile quando existirem
 test:
-	@echo "sem testes ainda"
+	cd backend && go test ./...

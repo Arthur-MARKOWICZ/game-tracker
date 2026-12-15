@@ -15,5 +15,21 @@ services:
       timeout: 3s
       retries: 15
 
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-gametracker}:${POSTGRES_PASSWORD:-gametracker}@postgres:5432/${POSTGRES_DB:-gametracker}?sslmode=disable
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   pgdata:

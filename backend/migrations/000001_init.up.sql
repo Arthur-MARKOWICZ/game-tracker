@@ -1,0 +1,1 @@
+-- migration inicial vazia: prova o fluxo; tabelas reais vêm com as issues de login/Steam
