@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>game-tracker — backlog para aprovar</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --txt:#e6e8ee; --mut:#8b92a3; --acc:#4f8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.5 system-ui,sans-serif; }
+  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:14px 24px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0 auto 0 0; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button.sec { background:transparent; border:1px solid var(--line); color:var(--txt); }
+  main { max-width:900px; margin:0 auto; padding:24px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); margin:28px 0 10px; }
+  .issue { background:var(--card); border:1px solid var(--line); border-radius:8px; margin-bottom:10px; padding:12px 14px; }
+  .issue.on { border-color:var(--acc); }
+  .top { display:flex; gap:10px; align-items:flex-start; }
+  .top input { margin-top:5px; width:17px; height:17px; }
+  .top label { flex:1; cursor:pointer; font-weight:600; }
+  .tags { display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; }
+  .tag { font-size:12px; color:var(--mut); border:1px solid var(--line); border-radius:99px; padding:0 8px; }
+  details { margin:8px 0 0 27px; color:var(--mut); }
+  details pre { white-space:pre-wrap; font:13px/1.5 inherit; margin:6px 0 0; color:var(--txt); }
+  dialog { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:10px; width:min(820px,92vw); }
+  dialog::backdrop { background:#000a; }
+  textarea { width:100%; height:300px; background:var(--bg); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:10px; font:12px/1.4 ui-monospace,monospace; }
+  .hint { color:var(--mut); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>game-tracker — backlog</h1>
+  <span id="count" class="hint"></span>
+  <button class="sec" id="all">Marcar todas</button>
+  <button class="sec" id="none">Limpar</button>
+  <button id="gen">Gerar comando para o GitHub</button>
+</header>
+<main id="list"></main>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">Script das issues aprovadas</h3>
+  <p class="hint">Salve como <code>criar-issues.sh</code> dentro da pasta do projeto e rode <code>bash criar-issues.sh</code>. Ou apenas me diga "criar as aprovadas" e cole o conteúdo/os números aqui.</p>
+  <textarea id="out" readonly></textarea>
+  <p style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:0">
+    <button class="sec" id="copy">Copiar</button>
+    <button class="sec" id="dl">Baixar .sh</button>
+    <button id="close">Fechar</button>
+  </p>
+</dialog>
+
+<script>
+const REPO = "Arthur-MARKOWICZ/game-tracker";
+const ISSUES = [
+ // fase 1
+ {f:"Fase 1 — Fundação + Steam", t:"Estrutura do monorepo e Postgres via docker-compose", l:["setup"], b:"Criar pastas backend/, web/, desktop/, mobile/, docs/.\nAdicionar docker-compose com Postgres e um Makefile (dev, test).\nPronto quando: `make dev` sobe o banco local."},
+ {f:"Fase 1 — Fundação + Steam", t:"Backend Go: esqueleto, config por env, migrations e healthcheck", l:["backend"], b:"Servidor HTTP em Go, leitura de config por variáveis de ambiente, migrations (golang-migrate ou goose) e GET /health.\nPronto quando: o servidor sobe, conecta no Postgres e responde /health."},
+ {f:"Fase 1 — Fundação + Steam", t:"Contrato da API em OpenAPI (docs/openapi.yaml)", l:["backend","docs"], b:"Definir endpoints: login, perfil, jogos, conquistas de um jogo, histórico de horas.\nWeb e mobile usam este contrato; ele muda antes do código.\nPronto quando: o YAML valida e cobre a Fase 1."},
+ {f:"Fase 1 — Fundação + Steam", t:"Interface Provider (jogos, conquistas, tempo)", l:["backend"], b:"Definir a interface Go que cada plataforma implementa e o modelo de dados comum (Game, Achievement, PlaytimeSnapshot).\nPronto quando: existe um provider fake com teste."},
+ {f:"Fase 1 — Fundação + Steam", t:"Login com Steam (OpenID) e cadastro de usuários", l:["backend","auth"], b:"Login via Steam OpenID, sessão (cookie ou JWT) e tabela de usuários.\nAvisar no primeiro login se o perfil não está com Detalhes do jogo público.\nPronto quando: um amigo consegue entrar e ver seu SteamID salvo."},
+ {f:"Fase 1 — Fundação + Steam", t:"Provider Steam: jogos e tempo de jogo", l:["backend","steam"], b:"Usar GetOwnedGames e GetRecentlyPlayedGames. Salvar jogos e tempo total.\nTratar perfil privado e jogos sem dados.\nPronto quando: a lista de jogos de um usuário é gravada no banco."},
+ {f:"Fase 1 — Fundação + Steam", t:"Provider Steam: conquistas e % de 100%", l:["backend","steam"], b:"GetPlayerAchievements + GetSchemaForGame. Calcular desbloqueadas/total e flag de 100%.\nTratar jogos sem conquistas e conquistas ocultas.\nTeste unitário do cálculo.\nPronto quando: cada jogo tem % e a lista de conquistas com ícone e raridade global."},
+ {f:"Fase 1 — Fundação + Steam", t:"Job de sincronização periódica com snapshots", l:["backend"], b:"Job por usuário a cada poucas horas (configurável), respeitando limite da API Steam. Guardar snapshot de horas para histórico.\nPronto quando: após 2 execuções existe histórico de horas por jogo."},
+ {f:"Fase 1 — Fundação + Steam", t:"Criptografar tokens de terceiros no banco", l:["backend","segurança"], b:"Tokens por usuário (OpenXBL, RetroAchievements) criptografados com chave vinda de variável de ambiente (AES-GCM).\nPronto quando: nenhum token aparece em texto puro no banco."},
+ {f:"Fase 1 — Fundação + Steam", t:"Web React: lista de jogos com horas e % de conquistas", l:["web"], b:"Projeto React (Vite) gerado a partir do OpenAPI. Tela de login e lista de jogos com filtros (100%, jogando agora) e ordenação.\nPronto quando: a lista aparece com dados reais."},
+ {f:"Fase 1 — Fundação + Steam", t:"Web React: detalhe do jogo com conquistas", l:["web"], b:"Tela do jogo: barra de progresso, conquistas desbloqueadas/bloqueadas, raridade.\nPronto quando: navegar da lista para o detalhe funciona."},
+ {f:"Fase 1 — Fundação + Steam", t:"Web React: dashboard com histórico de horas", l:["web"], b:"Gráfico de horas por semana e jogos mais jogados, usando os snapshots.\nPronto quando: o gráfico reflete o histórico do banco."},
+ // fase 2
+ {f:"Fase 2 — Desktop, RetroAchievements e Android", t:"Desktop: embrulhar o front em Tauri", l:["desktop"], b:"Projeto Tauri usando o build do web/. Janela, ícone e instalador para Linux/Windows.\nSem lógica nativa além do necessário.\nPronto quando: o app abre, loga e lista os jogos."},
+ {f:"Fase 2 — Desktop, RetroAchievements e Android", t:"Provider RetroAchievements", l:["backend","retroachievements"], b:"API oficial: jogos, conquistas e tempo. O usuário informa o username e a API key (criptografada).\nPronto quando: jogos do RA aparecem junto com os da Steam."},
+ {f:"Fase 2 — Desktop, RetroAchievements e Android", t:"App Android em Kotlin (Jetpack Compose)", l:["mobile"], b:"Cliente gerado a partir do OpenAPI. Login, lista de jogos e detalhe com conquistas.\nPronto quando: o app instala no celular e mostra os mesmos dados da web."},
+ // fase 3
+ {f:"Fase 3 — Xbox e extras", t:"Provider Xbox via OpenXBL", l:["backend","xbox"], b:"Verificar antes os limites e termos atuais do OpenXBL. Cada amigo autoriza a própria conta.\nPronto quando: jogos e conquistas do Xbox aparecem na lista unificada."},
+ {f:"Fase 3 — Xbox e extras", t:"Ver e comparar jogos com amigos", l:["web","backend"], b:"Perfil de amigos dentro do sistema e comparação de conquistas de um mesmo jogo.\nPronto quando: dois usuários veem o progresso um do outro."},
+ // deploy
+ {f:"Infra", t:"Deploy na VPS (Docker, proxy reverso, HTTPS) e CI", l:["infra"], b:"Dockerfile do backend, compose de produção, integração com o proxy já existente em vps-infra, GitHub Actions rodando testes e build.\nPronto quando: um push em main publica a nova versão."}
+];
+
+const $ = s => document.querySelector(s);
+const list = $("#list");
+let lastF = "";
+ISSUES.forEach((i, n) => {
+  if (i.f !== lastF) { lastF = i.f; const h = document.createElement("h2"); h.textContent = i.f; list.append(h); }
+  const d = document.createElement("div"); d.className = "issue";
+  d.innerHTML = `<div class="top"><input type="checkbox" id="c${n}" data-n="${n}"><div style="flex:1"><label for="c${n}"></label><div class="tags"></div></div></div><details><summary>Descrição</summary><pre></pre></details>`;
+  d.querySelector("label").textContent = `#${n+1} ${i.t}`;
+  d.querySelector("pre").textContent = i.b;
+  i.l.forEach(x => { const s = document.createElement("span"); s.className = "tag"; s.textContent = x; d.querySelector(".tags").append(s); });
+  list.append(d);
+});
+const boxes = () => [...document.querySelectorAll("input[type=checkbox]")];
+function refresh() {
+  boxes().forEach(b => b.closest(".issue").classList.toggle("on", b.checked));
+  $("#count").textContent = `${boxes().filter(b => b.checked).length} de ${ISSUES.length} aprovadas`;
+}
+list.addEventListener("change", refresh);
+$("#all").onclick = () => { boxes().forEach(b => b.checked = true); refresh(); };
+$("#none").onclick = () => { boxes().forEach(b => b.checked = false); refresh(); };
+
+function script() {
+  const sel = boxes().filter(b => b.checked).map(b => ISSUES[b.dataset.n]);
+  const labels = [...new Set(sel.flatMap(i => i.l))];
+  let s = `#!/usr/bin/env bash\nset -e\nREPO=${REPO}\n`;
+  labels.forEach(l => s += `gh label create "${l}" --repo $REPO 2>/dev/null || true\n`);
+  sel.forEach(i => {
+    s += `gh issue create --repo $REPO --title "${i.t.replace(/"/g, '\\"')}" --label "${i.l.join(",")}" --body-file - <<'ISSUE_EOF'\n${i.b}\nISSUE_EOF\n`;
+  });
+  return s;
+}
+$("#gen").onclick = () => {
+  if (!boxes().some(b => b.checked)) return alert("Aprove ao menos uma issue.");
+  $("#out").value = script(); $("#dlg").showModal();
+};
+$("#close").onclick = () => $("#dlg").close();
+$("#copy").onclick = () => navigator.clipboard.writeText($("#out").value);
+$("#dl").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([$("#out").value], {type:"text/x-sh"}));
+  a.download = "criar-issues.sh"; a.click();
+};
+refresh();
+</script>
+</body>
+</html>
