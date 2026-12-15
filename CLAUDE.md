@@ -19,7 +19,8 @@ Sistema para acompanhar jogos, horas e conquistas (Steam, RetroAchievements, Xbo
 - Idioma: código em inglês, docs e issues em português.
 
 ## Comandos
-Preencher conforme o setup (ver issue de monorepo): `make dev`, `make test`.
+- `make dev`: sobe o Postgres local (Docker Compose; config opcional: `cp env.example .env`).
+- `make test`: roda os testes (placeholder até haver código).
 
 ## Skills e fluxo
 - Fluxo: `grill-me` (esclarecer) → `openspec-propose` → implementar → `ship-changes` (apply → verify → code-review → archive).
