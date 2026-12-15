@@ -1,0 +1,28 @@
+/// <reference types="vitest/config" />
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+// Em dev o proxy mantém o cookie de sessão no mesmo domínio da API.
+const proxied = ["/auth", "/me", "/games", "/health"];
+
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    // Navegação do navegador (Accept: text/html) fica com o SPA, para rotas como /games/123 sobreviverem a um reload.
+    proxy: Object.fromEntries(
+      proxied.map((p) => [
+        p,
+        {
+          target: "http://localhost:8080",
+          bypass: (req: { headers: { accept?: string } }) =>
+            req.headers.accept?.includes("text/html") ? "/index.html" : undefined,
+        },
+      ]),
+    ),
+  },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["src/test/setup.ts"],
+  },
+});
