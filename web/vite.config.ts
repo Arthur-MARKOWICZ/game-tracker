@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 
 // Em dev o proxy mantém o cookie de sessão no mesmo domínio da API.
 const proxied = ["/auth", "/me", "/games", "/health"];
+// /auth é navegação do navegador de verdade (login Steam e callback): nunca cai no SPA.
+const spaFallback = (p: string) => p !== "/auth";
 
 export default defineConfig({
   plugins: [react()],
@@ -15,7 +17,7 @@ export default defineConfig({
         {
           target: "http://localhost:8080",
           bypass: (req: { headers: { accept?: string } }) =>
-            req.headers.accept?.includes("text/html") ? "/index.html" : undefined,
+            spaFallback(p) && req.headers.accept?.includes("text/html") ? "/index.html" : undefined,
         },
       ]),
     ),

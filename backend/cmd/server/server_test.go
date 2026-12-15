@@ -22,8 +22,14 @@ func TestLoadConfig(t *testing.T) {
 		}
 		return ""
 	})
-	if err != nil || c.port != "8080" {
+	if err != nil || c.port != "8080" || c.appURL != "http://localhost:5173" || c.steamAPIKey != "" {
 		t.Fatalf("got %+v, %v", c, err)
+	}
+	c, _ = loadConfig(func(k string) string {
+		return map[string]string{"DATABASE_URL": "postgres://x", "STEAM_API_KEY": "k", "APP_URL": "https://app.example/"}[k]
+	})
+	if c.steamAPIKey != "k" || c.appURL != "https://app.example" {
+		t.Fatalf("got %+v", c)
 	}
 }
 

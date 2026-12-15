@@ -20,6 +20,8 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-gametracker}:${POSTGRES_PASSWORD:-gametracker}@postgres:5432/${POSTGRES_DB:-gametracker}?sslmode=disable
       PORT: "8080"
+      STEAM_API_KEY: ${STEAM_API_KEY:-}
+      APP_URL: ${APP_URL:-http://localhost:5173}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:

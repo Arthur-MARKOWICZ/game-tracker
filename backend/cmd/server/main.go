@@ -32,6 +32,12 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler(pool))
+	st := newHTTPSteam(cfg.steamAPIKey, cfg.appURL)
+	a := &auth{appURL: cfg.appURL, steam: st, store: pgStore{pool}, now: time.Now}
+	if cfg.steamAPIKey != "" {
+		a.loginURL = st.loginURL()
+	}
+	a.routes(mux)
 	log.Printf("listening on :%s", cfg.port)
 	// shortcut: sem graceful shutdown, adicionar quando houver requisições longas
 	srv := &http.Server{Addr: ":" + cfg.port, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
