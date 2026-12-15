@@ -20,3 +20,8 @@ Sistema para acompanhar jogos, horas e conquistas (Steam, RetroAchievements, Xbo
 
 ## Comandos
 Preencher conforme o setup (ver issue de monorepo): `make dev`, `make test`.
+
+## Skills e fluxo
+- Fluxo: `grill-me` (esclarecer) → `openspec-propose` → implementar → `ship-changes` (apply → verify → code-review → archive).
+- UI: `design-taste`, `impeccable`, `ui-ux-pro-max`. React: `vercel-react-best-practices`, `vercel-composition-patterns`. Go: `golang-pro`. Android: `compose-performance`, `android-navigation-3`, `android-edge-to-edge`.
+- Skills de terceiros foram lidas antes de copiar; não adicione nenhuma que baixe/execute binários.
