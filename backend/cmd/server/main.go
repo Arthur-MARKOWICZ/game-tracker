@@ -34,6 +34,13 @@ func main() {
 	mux.HandleFunc("GET /health", healthHandler(pool))
 	st := newHTTPSteam(cfg.steamAPIKey, cfg.appURL)
 	a := &auth{appURL: cfg.appURL, steam: st, store: pgStore{pool}, now: time.Now}
+	a.sync = func(ctx context.Context, u user) error {
+		gs, err := st.games(ctx, u.SteamID)
+		if err != nil {
+			return err
+		}
+		return pgStore{pool}.upsertGames(ctx, u.ID, "steam", gs)
+	}
 	if cfg.steamAPIKey != "" {
 		a.loginURL = st.loginURL()
 	}

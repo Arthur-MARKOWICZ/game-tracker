@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -24,6 +25,7 @@ type auth struct {
 	store    userStore
 	loginURL string // vazio quando STEAM_API_KEY falta
 	now      func() time.Time
+	sync     func(ctx context.Context, u user) error // opcional: grava os jogos após o login
 }
 
 func writeErr(w http.ResponseWriter, status int, code, msg string) {
@@ -95,6 +97,13 @@ func (a *auth) callback(w http.ResponseWriter, r *http.Request) {
 		log.Printf("create session: %v", err)
 		writeErr(w, http.StatusInternalServerError, "internal", "erro interno")
 		return
+	}
+	if a.sync != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		if err := a.sync(ctx, u); err != nil {
+			log.Printf("sync games: %v", err) // melhor esforço: não bloqueia o login
+		}
+		cancel()
 	}
 	a.setCookie(w, token, exp)
 	http.Redirect(w, r, a.appURL+"/", http.StatusFound)

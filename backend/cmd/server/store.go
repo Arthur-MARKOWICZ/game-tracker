@@ -70,3 +70,36 @@ func (s pgStore) deleteSession(ctx context.Context, tokenHash []byte) error {
 	_, err := s.pool.Exec(ctx, `DELETE FROM sessions WHERE token_hash = $1`, tokenHash)
 	return err
 }
+
+// shortcut: jogos que saíram da conta ficam no banco; limpar quando isso importar.
+func (s pgStore) upsertGames(ctx context.Context, userID, provider string, games []game) error {
+	if len(games) == 0 {
+		return nil
+	}
+	b := &pgx.Batch{}
+	for _, g := range games {
+		b.Queue(`
+			INSERT INTO games (user_id, provider, external_id, name, image_url, playtime_minutes, playtime_2weeks_minutes)
+			VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7)
+			ON CONFLICT (user_id, provider, external_id) DO UPDATE
+			SET name = EXCLUDED.name, image_url = EXCLUDED.image_url, playtime_minutes = EXCLUDED.playtime_minutes,
+			    playtime_2weeks_minutes = EXCLUDED.playtime_2weeks_minutes, updated_at = now()`,
+			userID, provider, g.externalID, g.name, g.imageURL, g.playtimeMinutes, g.playtime2WeeksMinutes)
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	res := tx.SendBatch(ctx, b)
+	for range games {
+		if _, err := res.Exec(); err != nil {
+			res.Close()
+			return err
+		}
+	}
+	if err := res.Close(); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

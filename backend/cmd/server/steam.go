@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -140,4 +141,61 @@ func (s *httpSteam) getJSON(ctx context.Context, path string, q url.Values, out 
 		return fmt.Errorf("steam api: HTTP %d", resp.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(out)
+}
+
+// game é o modelo comum de um jogo, independente da plataforma.
+type game struct {
+	externalID, name, imageURL             string
+	playtimeMinutes, playtime2WeeksMinutes int
+}
+
+// provider é o contrato mínimo de uma plataforma; a issue 4 acrescenta conquistas e tempo.
+type provider interface {
+	games(ctx context.Context, externalUserID string) ([]game, error)
+}
+
+// games devolve lista vazia, sem erro, quando "Detalhes do jogo" é privado.
+func (s *httpSteam) games(ctx context.Context, steamID string) ([]game, error) {
+	var owned struct {
+		Response struct {
+			Games []struct {
+				AppID           int    `json:"appid"`
+				Name            string `json:"name"`
+				PlaytimeForever int    `json:"playtime_forever"`
+			} `json:"games"`
+		} `json:"response"`
+	}
+	if err := s.getJSON(ctx, "/IPlayerService/GetOwnedGames/v1/", url.Values{"steamid": {steamID}, "include_appinfo": {"1"}}, &owned); err != nil {
+		return nil, err
+	}
+	if len(owned.Response.Games) == 0 {
+		return nil, nil
+	}
+	var recent struct {
+		Response struct {
+			Games []struct {
+				AppID         int `json:"appid"`
+				Playtime2Week int `json:"playtime_2weeks"`
+			} `json:"games"`
+		} `json:"response"`
+	}
+	if err := s.getJSON(ctx, "/IPlayerService/GetRecentlyPlayedGames/v1/", url.Values{"steamid": {steamID}}, &recent); err != nil {
+		return nil, err
+	}
+	twoWeeks := map[int]int{}
+	for _, g := range recent.Response.Games {
+		twoWeeks[g.AppID] = g.Playtime2Week
+	}
+	out := make([]game, 0, len(owned.Response.Games))
+	for _, g := range owned.Response.Games {
+		id := strconv.Itoa(g.AppID)
+		if g.Name == "" {
+			g.Name = "App " + id // apps removidos da loja vêm sem nome
+		}
+		out = append(out, game{
+			externalID: id, name: g.Name, playtimeMinutes: g.PlaytimeForever, playtime2WeeksMinutes: twoWeeks[g.AppID],
+			imageURL: "https://cdn.cloudflare.steamstatic.com/steam/apps/" + id + "/header.jpg",
+		})
+	}
+	return out, nil
 }
