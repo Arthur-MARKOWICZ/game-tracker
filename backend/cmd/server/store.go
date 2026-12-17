@@ -101,7 +101,35 @@ func (s pgStore) upsertGames(ctx context.Context, userID, provider string, games
 	if err := res.Close(); err != nil {
 		return err
 	}
+	// shortcut: um snapshot por jogo a cada sync, sem poda; compactar quando a tabela passar de milhões de linhas.
+	ids := make([]string, len(games))
+	for i, g := range games {
+		ids[i] = g.externalID
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO playtime_snapshots (game_id, playtime_minutes)
+		SELECT id, playtime_minutes FROM games WHERE user_id = $1 AND provider = $2 AND external_id = ANY($3)`,
+		userID, provider, ids); err != nil {
+		return err
+	}
 	return tx.Commit(ctx)
+}
+
+func (s pgStore) allUsers(ctx context.Context) ([]user, error) {
+	rows, err := s.pool.Query(ctx, `SELECT id, steam_id FROM users`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var us []user
+	for rows.Next() {
+		var u user
+		if err := rows.Scan(&u.ID, &u.SteamID); err != nil {
+			return nil, err
+		}
+		us = append(us, u)
+	}
+	return us, rows.Err()
 }
 
 // playedGameIDs lista os appids com tempo registrado.

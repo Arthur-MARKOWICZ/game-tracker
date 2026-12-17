@@ -2,14 +2,17 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 )
 
 type config struct {
-	databaseURL string
-	port        string
-	steamAPIKey string // opcional: sem ela só o login responde 500
-	appURL      string // origem que o navegador vê; sem barra final
+	databaseURL  string
+	port         string
+	steamAPIKey  string        // opcional: sem ela só o login responde 500
+	appURL       string        // origem que o navegador vê; sem barra final
+	syncInterval time.Duration // 0 desliga o job periódico
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -27,6 +30,14 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 	if c.appURL == "" {
 		c.appURL = "http://localhost:5173"
+	}
+	c.syncInterval = 6 * time.Hour
+	if v := getenv("SYNC_INTERVAL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 0 || (d > 0 && d < time.Minute) {
+			return config{}, fmt.Errorf("SYNC_INTERVAL must be a duration of 0 or at least 1m, got %q", v)
+		}
+		c.syncInterval = d
 	}
 	return c, nil
 }

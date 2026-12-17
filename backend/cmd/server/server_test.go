@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 type fakePinger struct{ err error }
@@ -30,6 +31,20 @@ func TestLoadConfig(t *testing.T) {
 	})
 	if c.steamAPIKey != "k" || c.appURL != "https://app.example" {
 		t.Fatalf("got %+v", c)
+	}
+}
+
+func TestLoadConfigSyncInterval(t *testing.T) {
+	for in, want := range map[string]time.Duration{"": 6 * time.Hour, "1h": time.Hour, "0": 0} {
+		c, err := loadConfig(func(k string) string { return map[string]string{"DATABASE_URL": "x", "SYNC_INTERVAL": in}[k] })
+		if err != nil || c.syncInterval != want {
+			t.Fatalf("%q: got %v, %v", in, c.syncInterval, err)
+		}
+	}
+	for _, in := range []string{"abc", "-1h", "5", "1s"} {
+		if _, err := loadConfig(func(k string) string { return map[string]string{"DATABASE_URL": "x", "SYNC_INTERVAL": in}[k] }); err == nil {
+			t.Fatalf("%q: want error", in)
+		}
 	}
 }
 

@@ -34,12 +34,18 @@ func main() {
 	mux.HandleFunc("GET /health", healthHandler(pool))
 	st := newHTTPSteam(cfg.steamAPIKey, cfg.appURL)
 	a := &auth{appURL: cfg.appURL, steam: st, store: pgStore{pool}, now: time.Now}
-	a.sync = func(ctx context.Context, u user) error {
+	syncGames := func(ctx context.Context, u user) ([]game, error) {
 		gs, err := st.games(ctx, u.SteamID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if err := (pgStore{pool}).upsertGames(ctx, u.ID, "steam", gs); err != nil {
+			return nil, err
+		}
+		return gs, nil
+	}
+	a.sync = func(ctx context.Context, u user) error {
+		if _, err := syncGames(ctx, u); err != nil {
 			return err
 		}
 		// Segundo plano: centenas de jogos estourariam o timeout do login.
@@ -49,6 +55,16 @@ func main() {
 			syncAchievements(bg, st, pgStore{pool}, u, "steam")
 		}()
 		return nil
+	}
+	if cfg.steamAPIKey != "" && cfg.syncInterval > 0 {
+		go runSyncLoop(context.Background(), cfg.syncInterval, (pgStore{pool}).allUsers, func(ctx context.Context, u user) error {
+			gs, err := syncGames(ctx, u)
+			if err != nil || len(gs) == 0 { // perfil privado: sem conquistas a buscar
+				return err
+			}
+			syncAchievements(ctx, st, pgStore{pool}, u, "steam")
+			return nil
+		})
 	}
 	if cfg.steamAPIKey != "" {
 		a.loginURL = st.loginURL()
