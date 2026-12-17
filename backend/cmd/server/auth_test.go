@@ -193,3 +193,39 @@ func TestSessionRequired(t *testing.T) {
 		t.Errorf("vencida: %d", rec.Code)
 	}
 }
+
+func TestLoginReturn(t *testing.T) {
+	a, _, h := setup(fakeSteam{id: "765"}, "https://app.example")
+	a.origins = []string{"tauri://localhost"}
+
+	rec := do(h, "GET", "/auth/steam/login?return=https://evil.example", nil)
+	if rec.Code != 400 || rec.Header().Get("Location") != "" {
+		t.Fatalf("return fora da lista: %d", rec.Code)
+	}
+	rec = do(h, "GET", "/auth/steam/login?return=tauri://localhost", nil)
+	var rc *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == returnCookie {
+			rc = c
+		}
+	}
+	if rec.Code != 302 || rc == nil {
+		t.Fatalf("login com return: %d %v", rec.Code, rc)
+	}
+	rec = do(h, "GET", callbackPath, rc)
+	if rec.Code != 302 || rec.Header().Get("Location") != "tauri://localhost/" {
+		t.Fatalf("callback: %d %s", rec.Code, rec.Header().Get("Location"))
+	}
+	if c := sessionCookie(t, rec); c.SameSite != http.SameSiteNoneMode || !c.Secure || !c.HttpOnly {
+		t.Fatalf("cookie cross-site: %+v", c)
+	}
+	// Sem return: APP_URL, e sem origens o cookie segue Lax.
+	rec = do(h, "GET", callbackPath, nil)
+	if rec.Header().Get("Location") != "https://app.example/" {
+		t.Fatalf("sem return: %s", rec.Header().Get("Location"))
+	}
+	a.origins = nil
+	if c := sessionCookie(t, do(h, "GET", callbackPath, nil)); c.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("sem origens: %+v", c)
+	}
+}

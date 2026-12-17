@@ -15,6 +15,7 @@ type config struct {
 	appURL       string        // origem que o navegador vê; sem barra final
 	syncInterval time.Duration // 0 desliga o job periódico
 	tokenKey     []byte        // 32 bytes (AES-256); nil = tokens de terceiros indisponíveis
+	corsOrigins  []string      // origens (ex.: tauri://localhost) com acesso cross-origin e cookie; vazio = desligado
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -32,6 +33,11 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 	if c.appURL == "" {
 		c.appURL = "http://localhost:5173"
+	}
+	for _, o := range strings.Split(getenv("CORS_ORIGINS"), ",") {
+		if o = strings.TrimRight(strings.TrimSpace(o), "/"); o != "" {
+			c.corsOrigins = append(c.corsOrigins, o)
+		}
 	}
 	c.syncInterval = 6 * time.Hour
 	if v := getenv("SYNC_INTERVAL"); v != "" {

@@ -21,6 +21,7 @@ Sistema para acompanhar jogos, horas e conquistas (Steam, RetroAchievements, Xbo
 ## Comandos
 - `make dev`: sobe Postgres e backend (Docker Compose, build da imagem; migrations rodam no startup; `GET localhost:8080/health`). Config opcional: `cp env.example .env`.
 - `make test`: `go test ./...` em `backend/`.
+- `make desktop-build API_URL=https://api...`: bundle Tauri (Linux: deb/AppImage em `desktop/src-tauri/target/release/bundle/`; Windows/NSIS só gera em máquina Windows). `make desktop-dev API_URL=...` abre em dev. Backend precisa de `CORS_ORIGINS=tauri://localhost,http://tauri.localhost` e `APP_URL` HTTPS.
 - `make lint-api`: valida `docs/openapi.yaml` (precisa de Node; usa `npx @redocly/cli@2.93.0`).
 
 ## Skills e fluxo

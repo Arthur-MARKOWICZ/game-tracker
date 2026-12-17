@@ -60,3 +60,17 @@ func TestHealth(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadConfigCORSOrigins(t *testing.T) {
+	get := func(v string) func(string) string {
+		return func(k string) string { return map[string]string{"DATABASE_URL": "x", "CORS_ORIGINS": v}[k] }
+	}
+	c, _ := loadConfig(get(""))
+	if len(c.corsOrigins) != 0 {
+		t.Fatalf("vazio: %v", c.corsOrigins)
+	}
+	c, _ = loadConfig(get("tauri://localhost, http://tauri.localhost/ ,"))
+	if len(c.corsOrigins) != 2 || c.corsOrigins[0] != "tauri://localhost" || c.corsOrigins[1] != "http://tauri.localhost" {
+		t.Fatalf("got %v", c.corsOrigins)
+	}
+}

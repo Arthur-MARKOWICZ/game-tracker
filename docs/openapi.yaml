@@ -43,12 +43,20 @@ paths:
       operationId: steamLogin
       tags: [auth]
       summary: Inicia o login Steam OpenID
+      description: Com `return`, o callback redireciona para essa origem em vez de `APP_URL` (usado pelo app desktop).
       security: []
+      parameters:
+        - name: return
+          in: query
+          required: false
+          description: Origem de retorno após o login; precisa constar em `CORS_ORIGINS` do servidor.
+          schema: { type: string, example: "tauri://localhost" }
       responses:
         "302":
           description: Redireciona para a Steam
           headers:
             Location: { schema: { type: string, format: uri } }
+        "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
   /auth/steam/callback:
     get:
@@ -70,7 +78,7 @@ paths:
       operationId: logout
       tags: [auth]
       summary: Encerra a sessão
-      description: O cookie de sessão deve ser SameSite=Lax (ou Strict) e HttpOnly, o que protege este POST contra CSRF.
+      description: O cookie de sessão é HttpOnly e SameSite=Lax, o que protege este POST contra CSRF. Quando o servidor tem `CORS_ORIGINS` e HTTPS (app desktop), o cookie é SameSite=None e essa proteção deixa de valer; o CORS só libera as origens listadas.
       responses:
         "204": { description: Sessão encerrada }
         "401": { $ref: "#/components/responses/Unauthorized" }

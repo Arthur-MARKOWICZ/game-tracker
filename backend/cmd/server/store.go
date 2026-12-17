@@ -237,3 +237,26 @@ func (s pgStore) topGames(ctx context.Context, userID string, limit int) ([]topG
 	}
 	return out, rows.Err()
 }
+
+func (s pgStore) listGames(ctx context.Context, userID string) ([]gameView, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, provider, name, coalesce(image_url, ''), playtime_minutes, playtime_2weeks_minutes,
+		       achievements_unlocked, achievements_total, completion_percent::float8
+		FROM games WHERE user_id = $1 ORDER BY lower(name), id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []gameView{}
+	for rows.Next() {
+		var g gameView
+		var total, recent int
+		if err := rows.Scan(&g.ID, &g.Provider, &g.Name, &g.ImageURL, &total, &recent,
+			&g.AchievementsUnlocked, &g.AchievementsTotal, &g.CompletionPercent); err != nil {
+			return nil, err
+		}
+		g.HoursPlayed, g.PlayingNow = hoursAndPlaying(total, recent)
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}

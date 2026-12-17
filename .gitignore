@@ -10,3 +10,4 @@ build/
 .gradle/
 graphify-out/
 .claude/settings.local.json
+desktop/src-tauri/gen/

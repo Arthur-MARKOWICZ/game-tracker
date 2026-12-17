@@ -22,6 +22,7 @@ services:
       PORT: "8080"
       STEAM_API_KEY: ${STEAM_API_KEY:-}
       APP_URL: ${APP_URL:-http://localhost:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       SYNC_INTERVAL: ${SYNC_INTERVAL:-6h}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
     ports:

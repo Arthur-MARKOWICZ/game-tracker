@@ -34,7 +34,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler(pool))
 	st := newHTTPSteam(cfg.steamAPIKey, cfg.appURL)
-	a := &auth{appURL: cfg.appURL, steam: st, store: pgStore{pool}, now: time.Now}
+	a := &auth{appURL: cfg.appURL, origins: cfg.corsOrigins, steam: st, store: pgStore{pool}, now: time.Now}
 	syncGames := func(ctx context.Context, u user) ([]game, error) {
 		gs, err := st.games(ctx, u.SteamID)
 		if err != nil {
@@ -71,10 +71,11 @@ func main() {
 		a.loginURL = st.loginURL()
 	}
 	a.routes(mux)
+	mux.HandleFunc("GET /games", a.require(gamesHandler(pgStore{pool})))
 	mux.HandleFunc("GET /stats/playtime", a.require(statsHandler(pgStore{pool}, time.Now)))
 	log.Printf("listening on :%s", cfg.port)
 	// shortcut: sem graceful shutdown, adicionar quando houver requisições longas
-	srv := &http.Server{Addr: ":" + cfg.port, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: ":" + cfg.port, Handler: withCORS(cfg.corsOrigins, mux), ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
 

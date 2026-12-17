@@ -9,17 +9,20 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
 
 const (
-	cookieName = "session"
-	sessionTTL = 30 * 24 * time.Hour
+	cookieName   = "session"
+	returnCookie = "login_return"
+	sessionTTL   = 30 * 24 * time.Hour
 )
 
 type auth struct {
-	appURL string
+	appURL  string
+	origins []string // CORS_ORIGINS: origens que podem receber o retorno do login e usar o cookie cross-site
 	// shortcut: sessões vencidas só são ignoradas na leitura, sem limpeza; adicionar job quando a tabela crescer
 	steam    steamClient
 	store    userStore
@@ -39,10 +42,16 @@ func hashToken(token string) []byte {
 	return h[:]
 }
 
+func (a *auth) secure() bool { return strings.HasPrefix(a.appURL, "https://") }
+
 func (a *auth) setCookie(w http.ResponseWriter, value string, expires time.Time) {
+	sameSite := http.SameSiteLaxMode
+	if len(a.origins) > 0 && a.secure() { // app desktop em outra origem precisa do cookie cross-site
+		sameSite = http.SameSiteNoneMode
+	}
 	c := &http.Cookie{
 		Name: cookieName, Value: value, Path: "/", Expires: expires,
-		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: strings.HasPrefix(a.appURL, "https://"),
+		HttpOnly: true, SameSite: sameSite, Secure: a.secure(),
 	}
 	if value == "" {
 		c.MaxAge = -1
@@ -54,6 +63,15 @@ func (a *auth) login(w http.ResponseWriter, r *http.Request) {
 	if a.loginURL == "" {
 		writeErr(w, http.StatusInternalServerError, "steam_not_configured", "login com a Steam não está configurado")
 		return
+	}
+	if ret := r.URL.Query().Get("return"); ret != "" {
+		if !slices.Contains(a.origins, ret) {
+			writeErr(w, http.StatusBadRequest, "invalid_return", "origem de retorno não permitida")
+			return
+		}
+		// O return_to do OpenID tem de ser o callback exato; o destino final vai num cookie curto.
+		http.SetCookie(w, &http.Cookie{Name: returnCookie, Value: ret, Path: "/auth/steam", MaxAge: 600,
+			HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: a.secure()})
 	}
 	http.Redirect(w, r, a.loginURL, http.StatusFound)
 }
@@ -106,7 +124,12 @@ func (a *auth) callback(w http.ResponseWriter, r *http.Request) {
 		cancel()
 	}
 	a.setCookie(w, token, exp)
-	http.Redirect(w, r, a.appURL+"/", http.StatusFound)
+	dest := a.appURL
+	if c, err := r.Cookie(returnCookie); err == nil && slices.Contains(a.origins, c.Value) {
+		dest = c.Value
+		http.SetCookie(w, &http.Cookie{Name: returnCookie, Path: "/auth/steam", MaxAge: -1})
+	}
+	http.Redirect(w, r, dest+"/", http.StatusFound)
 }
 
 // require resolve o usuário da sessão ou responde 401; é o ponto de entrada para rotas protegidas.
