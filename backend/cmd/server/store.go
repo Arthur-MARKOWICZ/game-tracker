@@ -260,3 +260,55 @@ func (s pgStore) listGames(ctx context.Context, userID string) ([]gameView, erro
 	}
 	return out, rows.Err()
 }
+
+func (s pgStore) gameOwned(ctx context.Context, userID, gameID string) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM games WHERE id = $1 AND user_id = $2)`, gameID, userID).Scan(&ok)
+	return ok, err
+}
+
+func (s pgStore) listAchievements(ctx context.Context, gameID string) ([]achievementView, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT api_name, name, description, coalesce(icon_url, ''), unlocked, unlocked_at, hidden,
+		       round(rarity_percent::numeric, 2)::float8
+		FROM achievements WHERE game_id = $1 ORDER BY name, api_name`, gameID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []achievementView
+	for rows.Next() {
+		var a achievementView
+		if err := rows.Scan(&a.ID, &a.Name, &a.Description, &a.IconURL, &a.Unlocked, &a.UnlockedAt, &a.Hidden, &a.RarityPercent); err != nil {
+			return nil, err
+		}
+		if a.UnlockedAt != nil {
+			t := a.UnlockedAt.UTC()
+			a.UnlockedAt = &t
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// shortcut: devolve todos os snapshots (~1.460/ano por jogo com sync de 6h); paginar ou decimar se pesar.
+func (s pgStore) listPlaytime(ctx context.Context, gameID string) ([]playtimePoint, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT captured_at, playtime_minutes FROM playtime_snapshots
+		WHERE game_id = $1 ORDER BY captured_at, id`, gameID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []playtimePoint
+	for rows.Next() {
+		var p playtimePoint
+		var m int
+		if err := rows.Scan(&p.CapturedAt, &m); err != nil {
+			return nil, err
+		}
+		p.CapturedAt, p.HoursPlayed = p.CapturedAt.UTC(), float64(m)/60
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}

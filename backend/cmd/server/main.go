@@ -72,6 +72,8 @@ func main() {
 	}
 	a.routes(mux)
 	mux.HandleFunc("GET /games", a.require(gamesHandler(pgStore{pool})))
+	mux.HandleFunc("GET /games/{gameId}/achievements", a.require(gameDetail(pgStore{pool}, (pgStore{pool}).listAchievements)))
+	mux.HandleFunc("GET /games/{gameId}/playtime", a.require(gameDetail(pgStore{pool}, (pgStore{pool}).listPlaytime)))
 	mux.HandleFunc("GET /stats/playtime", a.require(statsHandler(pgStore{pool}, time.Now)))
 	log.Printf("listening on :%s", cfg.port)
 	// shortcut: sem graceful shutdown, adicionar quando houver requisições longas
