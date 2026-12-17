@@ -36,3 +36,11 @@ fun isLoginDone(url: String, apiHost: String): Boolean {
     if (host.endsWith("steamcommunity.com") || host.endsWith("steampowered.com")) return false
     return !(host == apiHost && u.path.orEmpty().startsWith("/auth/"))
 }
+
+// Mensagem do envio de pedido: 404 já vem como NotFound; 400 e 409 chegam como ClientException.
+fun sendErrorMessage(e: Throwable): String = when {
+    e is NotFound -> "Usuário não encontrado: a pessoa precisa já ter entrado no game-tracker."
+    e is ClientException && e.statusCode == 409 -> "Já existe um pedido ou uma amizade com esse usuário."
+    e is ClientException && e.statusCode == 400 -> "Informe um SteamID válido que não seja o seu."
+    else -> "Não foi possível enviar o pedido."
+}

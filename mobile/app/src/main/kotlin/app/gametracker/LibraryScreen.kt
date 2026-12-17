@@ -50,7 +50,7 @@ fun GameProgress(game: Game) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(vm: LibraryViewModel, name: String, onLogout: () -> Unit, onOpen: (Game) -> Unit) {
+fun LibraryScreen(vm: LibraryViewModel, name: String, onLogout: () -> Unit, onFriends: () -> Unit, onOpen: (Game) -> Unit) {
     val s = vm.state.collectAsStateValue()
     var menu by remember { mutableStateOf(false) }
     Scaffold(topBar = {
@@ -61,6 +61,7 @@ fun LibraryScreen(vm: LibraryViewModel, name: String, onLogout: () -> Unit, onOp
                     DropdownMenuItem(text = { Text(if (s.sort == k) "✓ $label" else label) }, onClick = { menu = false; vm.setSort(k) })
                 }
             }
+            TextButton(onClick = onFriends) { Text("Amigos") }
             TextButton(onClick = onLogout) { Text("Sair") }
         })
     }) { pad ->

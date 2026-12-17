@@ -10,6 +10,7 @@ tags:
   - name: auth
   - name: user
   - name: games
+  - name: friends
 security:
   - sessionCookie: []
 paths:
@@ -228,6 +229,137 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PlaytimeStats" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /friends:
+    get:
+      operationId: listFriends
+      tags: [friends]
+      summary: Amigos aceitos, ordenados por nome
+      responses:
+        "200":
+          description: Amigos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Friend" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /friends/requests:
+    get:
+      operationId: listFriendRequests
+      tags: [friends]
+      summary: Pedidos de amizade pendentes
+      responses:
+        "200":
+          description: Pedidos recebidos e enviados
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FriendRequests" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      operationId: sendFriendRequest
+      tags: [friends]
+      summary: Envia pedido de amizade pelo SteamID
+      description: Se o outro usuário já tinha pedido pendente para você, a amizade é aceita na hora.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [steamId]
+              properties:
+                steamId: { type: string }
+      responses:
+        "201": { description: Pedido criado (ou amizade aceita por pedido cruzado) }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Error" }
+  /friends/requests/{userId}/accept:
+    post:
+      operationId: acceptFriendRequest
+      tags: [friends]
+      summary: Aceita o pedido recebido de um usuário
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "204": { description: Amizade criada }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /friends/{userId}:
+    delete:
+      operationId: removeFriend
+      tags: [friends]
+      summary: Recusa, cancela ou desfaz a relação com um usuário
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "204": { description: Relação removida }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /friends/{userId}/games:
+    get:
+      operationId: listFriendGames
+      tags: [friends]
+      summary: Jogos de um amigo (mesmos parâmetros de GET /games)
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - name: filter
+          in: query
+          schema: { type: string, enum: [completed, playing] }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [name, hours, completion], default: name }
+        - name: order
+          in: query
+          schema: { type: string, enum: [asc, desc], default: asc }
+      responses:
+        "200":
+          description: Lista de jogos do amigo
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Game" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /friends/{userId}/shared-games:
+    get:
+      operationId: listSharedGames
+      tags: [friends]
+      summary: Jogos em comum (mesma plataforma e mesmo jogo) com um amigo
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: Jogos em comum
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SharedGame" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /friends/{userId}/shared-games/{gameId}/achievements:
+    get:
+      operationId: compareAchievements
+      tags: [friends]
+      summary: Conquistas de um jogo em comum, lado a lado
+      description: "`gameId` é o jogo do usuário da sessão. Ordenado por raridade crescente."
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - $ref: "#/components/parameters/GameId"
+      responses:
+        "200":
+          description: Comparação
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AchievementComparison" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     sessionCookie:
@@ -237,6 +369,11 @@ components:
   parameters:
     GameId:
       name: gameId
+      in: path
+      required: true
+      schema: { type: string }
+    UserId:
+      name: userId
       in: path
       required: true
       schema: { type: string }
@@ -252,7 +389,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     NotFound:
-      description: Jogo não encontrado para este usuário
+      description: Recurso não encontrado para este usuário (jogo, usuário ou relação inexistente ou sem acesso)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -351,3 +488,50 @@ components:
               name: { type: string }
               imageUrl: { type: string, format: uri }
               hours: { type: number, format: float, minimum: 0 }
+    Friend:
+      type: object
+      required: [id, displayName]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string, format: uri }
+    FriendRequests:
+      type: object
+      required: [incoming, outgoing]
+      properties:
+        incoming: { type: array, items: { $ref: "#/components/schemas/Friend" } }
+        outgoing: { type: array, items: { $ref: "#/components/schemas/Friend" } }
+    SharedGameSide:
+      type: object
+      required: [hoursPlayed, completionPercent]
+      properties:
+        hoursPlayed: { type: number, format: float, minimum: 0 }
+        completionPercent: { type: number, format: float, minimum: 0, maximum: 100, nullable: true }
+    SharedGame:
+      type: object
+      required: [gameId, provider, name, mine, theirs]
+      properties:
+        gameId: { type: string, description: Id do jogo do usuário da sessão. }
+        provider: { type: string, enum: [steam, retroachievements, xbox] }
+        name: { type: string }
+        imageUrl: { type: string, format: uri }
+        mine: { $ref: "#/components/schemas/SharedGameSide" }
+        theirs: { $ref: "#/components/schemas/SharedGameSide" }
+    AchievementSide:
+      type: object
+      required: [unlocked, unlockedAt]
+      properties:
+        unlocked: { type: boolean }
+        unlockedAt: { type: string, format: date-time, nullable: true }
+    AchievementComparison:
+      type: object
+      required: [id, name, hidden, rarityPercent, mine, theirs]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        iconUrl: { type: string, format: uri }
+        hidden: { type: boolean }
+        rarityPercent: { type: number, format: float, minimum: 0, maximum: 100 }
+        mine: { $ref: "#/components/schemas/AchievementSide" }
+        theirs: { $ref: "#/components/schemas/AchievementSide" }

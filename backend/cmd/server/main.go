@@ -143,6 +143,7 @@ func main() {
 	mux.HandleFunc("GET /games/{gameId}/achievements", a.require(gameDetail(pgStore{pool}, (pgStore{pool}).listAchievements)))
 	mux.HandleFunc("GET /games/{gameId}/playtime", a.require(gameDetail(pgStore{pool}, (pgStore{pool}).listPlaytime)))
 	mux.HandleFunc("GET /stats/playtime", a.require(statsHandler(pgStore{pool}, time.Now)))
+	friendHandlers{store: pgStore{pool}, games: pgStore{pool}}.register(mux, a.require)
 	log.Printf("listening on :%s", cfg.port)
 	// shortcut: sem graceful shutdown, adicionar quando houver requisições longas
 	srv := &http.Server{Addr: ":" + cfg.port, Handler: withCORS(cfg.corsOrigins, mux), ReadHeaderTimeout: 5 * time.Second}

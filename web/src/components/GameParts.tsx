@@ -24,16 +24,20 @@ export function Progress({ game }: { game: Game }) {
   );
 }
 
-export function GameRow({ game }: { game: Game }) {
+// readOnly: jogo de amigo, sem link (o detalhe só existe para jogos próprios).
+export function GameRow({ game, readOnly = false }: { game: Game; readOnly?: boolean }) {
+  const cells = (
+    <>
+      <Cover game={game} />
+      <span className="name">{game.name}</span>
+      <span className="hours mono">{formatHours(game.hoursPlayed)}</span>
+      <Progress game={game} />
+      <span className="pct mono">{formatPercent(game.completionPercent)}</span>
+    </>
+  );
   return (
     <li className={`game${game.completionPercent === 100 ? " done" : ""}`}>
-      <Link to={`/games/${encodeURIComponent(game.id)}`} className="gamelink">
-        <Cover game={game} />
-        <span className="name">{game.name}</span>
-        <span className="hours mono">{formatHours(game.hoursPlayed)}</span>
-        <Progress game={game} />
-        <span className="pct mono">{formatPercent(game.completionPercent)}</span>
-      </Link>
+      {readOnly ? <div className="gamelink">{cells}</div> : <Link to={`/games/${encodeURIComponent(game.id)}`} className="gamelink">{cells}</Link>}
     </li>
   );
 }

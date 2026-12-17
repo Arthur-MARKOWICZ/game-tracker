@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { FILTERS, type FilterId } from "../lib/games";
 import { THEMES, type ThemeId } from "../theme";
 
@@ -21,6 +22,9 @@ export function Sidebar({ counts, filter, onFilter, theme, onTheme }: Props) {
             <span className="count mono">{counts[f.id]}</span>
           </button>
         ))}
+      </nav>
+      <nav className="nav" aria-label="Social">
+        <Link to="/friends">Amigos</Link>
       </nav>
       <div className="nav">
         <h2>Plataformas</h2>

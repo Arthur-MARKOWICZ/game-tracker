@@ -28,7 +28,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Inicia o login Steam OpenID */
+        /**
+         * Inicia o login Steam OpenID
+         * @description Com `return`, o callback redireciona para essa origem em vez de `APP_URL` (usado pelo app desktop).
+         */
         get: operations["steamLogin"];
         put?: never;
         post?: never;
@@ -69,7 +72,7 @@ export interface paths {
         put?: never;
         /**
          * Encerra a sessão
-         * @description O cookie de sessão deve ser SameSite=Lax (ou Strict) e HttpOnly, o que protege este POST contra CSRF.
+         * @description O cookie de sessão é HttpOnly e SameSite=Lax, o que protege este POST contra CSRF. Quando o servidor tem `CORS_ORIGINS` e HTTPS (app desktop), o cookie é SameSite=None e essa proteção deixa de valer; o CORS só libera as origens listadas.
          */
         post: operations["logout"];
         delete?: never;
@@ -90,6 +93,54 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/retroachievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Conecta a conta RetroAchievements
+         * @description Valida username e API key no RetroAchievements, grava a chave cifrada e sincroniza os jogos antes de responder (conquistas seguem em segundo plano). O RA não informa tempo jogado; seus jogos vêm com 0 horas.
+         */
+        put: operations["connectRetroAchievements"];
+        post?: never;
+        /**
+         * Desconecta a conta RetroAchievements
+         * @description Apaga a chave e o username; os jogos já sincronizados continuam.
+         */
+        delete: operations["disconnectRetroAchievements"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/xbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Conecta a conta Xbox (OpenXBL)
+         * @description Valida a API key do OpenXBL do próprio usuário, grava a chave cifrada com o XUID e o gamertag e sincroniza os jogos antes de responder (conquistas seguem em segundo plano). O Xbox não entra com tempo jogado; seus jogos vêm com 0 horas. O plano grátis do OpenXBL permite 150 requisições por hora, então bibliotecas grandes completam as conquistas em várias rodadas.
+         */
+        put: operations["connectXbox"];
+        post?: never;
+        /**
+         * Desconecta a conta Xbox
+         * @description Apaga a chave, o XUID e o gamertag; os jogos já sincronizados continuam.
+         */
+        delete: operations["disconnectXbox"];
         options?: never;
         head?: never;
         patch?: never;
@@ -166,6 +217,132 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Amigos aceitos, ordenados por nome */
+        get: operations["listFriends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pedidos de amizade pendentes */
+        get: operations["listFriendRequests"];
+        put?: never;
+        /**
+         * Envia pedido de amizade pelo SteamID
+         * @description Se o outro usuário já tinha pedido pendente para você, a amizade é aceita na hora.
+         */
+        post: operations["sendFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/requests/{userId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aceita o pedido recebido de um usuário */
+        post: operations["acceptFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Recusa, cancela ou desfaz a relação com um usuário */
+        delete: operations["removeFriend"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/{userId}/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jogos de um amigo (mesmos parâmetros de GET /games) */
+        get: operations["listFriendGames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/{userId}/shared-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jogos em comum (mesma plataforma e mesmo jogo) com um amigo */
+        get: operations["listSharedGames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/friends/{userId}/shared-games/{gameId}/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conquistas de um jogo em comum, lado a lado
+         * @description `gameId` é o jogo do usuário da sessão. Ordenado por raridade crescente.
+         */
+        get: operations["compareAchievements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -185,11 +362,15 @@ export interface components {
             avatarUrl?: string;
             /** @description Falso se o perfil Steam não tem "Detalhes do jogo" público; os clientes devem avisar. */
             gameDetailsPublic: boolean;
+            /** @description Presente quando a conta RetroAchievements está conectada. */
+            retroachievementsUsername?: string;
+            /** @description Presente quando a conta Xbox está conectada. */
+            xboxGamertag?: string;
         };
         Game: {
             id: string;
             /** @enum {string} */
-            provider: "steam";
+            provider: "steam" | "retroachievements" | "xbox";
             name: string;
             /** Format: uri */
             imageUrl?: string;
@@ -246,6 +427,50 @@ export interface components {
                 hours: number;
             }[];
         };
+        Friend: {
+            id: string;
+            displayName: string;
+            /** Format: uri */
+            avatarUrl?: string;
+        };
+        FriendRequests: {
+            incoming: components["schemas"]["Friend"][];
+            outgoing: components["schemas"]["Friend"][];
+        };
+        SharedGameSide: {
+            /** Format: float */
+            hoursPlayed: number;
+            /** Format: float */
+            completionPercent: number | null;
+        };
+        SharedGame: {
+            /** @description Id do jogo do usuário da sessão. */
+            gameId: string;
+            /** @enum {string} */
+            provider: "steam" | "retroachievements" | "xbox";
+            name: string;
+            /** Format: uri */
+            imageUrl?: string;
+            mine: components["schemas"]["SharedGameSide"];
+            theirs: components["schemas"]["SharedGameSide"];
+        };
+        AchievementSide: {
+            unlocked: boolean;
+            /** Format: date-time */
+            unlockedAt: string | null;
+        };
+        AchievementComparison: {
+            id: string;
+            name: string;
+            description?: string;
+            /** Format: uri */
+            iconUrl?: string;
+            hidden: boolean;
+            /** Format: float */
+            rarityPercent: number;
+            mine: components["schemas"]["AchievementSide"];
+            theirs: components["schemas"]["AchievementSide"];
+        };
     };
     responses: {
         /** @description Requisição inválida ou falha do servidor */
@@ -266,7 +491,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Jogo não encontrado para este usuário */
+        /** @description Recurso não encontrado para este usuário (jogo, usuário ou relação inexistente ou sem acesso) */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -278,6 +503,7 @@ export interface components {
     };
     parameters: {
         GameId: string;
+        UserId: string;
     };
     requestBodies: never;
     headers: never;
@@ -322,7 +548,10 @@ export interface operations {
     };
     steamLogin: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Origem de retorno após o login; precisa constar em `CORS_ORIGINS` do servidor. */
+                return?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -337,6 +566,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };
@@ -398,6 +628,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["User"];
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    connectRetroAchievements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    apiKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Conta conectada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    disconnectRetroAchievements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conta desconectada (ou já não estava conectada) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    connectXbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    apiKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Conta conectada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            502: components["responses"]["Error"];
+        };
+    };
+    disconnectXbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Conta desconectada (ou já não estava conectada) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
         };
@@ -496,6 +823,198 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listFriends: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Amigos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Friend"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listFriendRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pedidos recebidos e enviados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequests"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    sendFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    steamId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Pedido criado (ou amizade aceita por pedido cruzado) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Error"];
+        };
+    };
+    acceptFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Amizade criada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeFriend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Relação removida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listFriendGames: {
+        parameters: {
+            query?: {
+                filter?: "completed" | "playing";
+                sort?: "name" | "hours" | "completion";
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lista de jogos do amigo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"][];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSharedGames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jogos em comum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedGame"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    compareAchievements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["UserId"];
+                gameId: components["parameters"]["GameId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comparação */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AchievementComparison"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
 }
