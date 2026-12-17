@@ -18,6 +18,8 @@ type user struct {
 	AvatarURL         string `json:"avatarUrl,omitempty"`
 	GameDetailsPublic bool   `json:"gameDetailsPublic"`
 	RAUsername        string `json:"retroachievementsUsername,omitempty"`
+	XboxXUID          string `json:"-"`
+	XboxGamertag      string `json:"xboxGamertag,omitempty"`
 }
 
 type userStore interface {
@@ -52,17 +54,20 @@ func (s pgStore) createSession(ctx context.Context, tokenHash []byte, userID str
 
 func (s pgStore) userBySession(ctx context.Context, tokenHash []byte) (user, error) {
 	var u user
-	var avatar, ra *string
+	var avatar, ra, xuid, gt *string
 	err := s.pool.QueryRow(ctx, `
-		SELECT u.id, u.steam_id, u.display_name, u.avatar_url, u.game_details_public, u.retroachievements_username
+		SELECT u.id, u.steam_id, u.display_name, u.avatar_url, u.game_details_public, u.retroachievements_username, u.xbox_xuid, u.xbox_gamertag
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1 AND s.expires_at > now()`, tokenHash).
-		Scan(&u.ID, &u.SteamID, &u.DisplayName, &avatar, &u.GameDetailsPublic, &ra)
+		Scan(&u.ID, &u.SteamID, &u.DisplayName, &avatar, &u.GameDetailsPublic, &ra, &xuid, &gt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return user{}, errNoSession
 	}
 	if ra != nil {
 		u.RAUsername = *ra
+	}
+	if xuid != nil && gt != nil {
+		u.XboxXUID, u.XboxGamertag = *xuid, *gt
 	}
 	if avatar != nil {
 		u.AvatarURL = *avatar
@@ -121,7 +126,7 @@ func (s pgStore) upsertGames(ctx context.Context, userID, provider string, games
 }
 
 func (s pgStore) allUsers(ctx context.Context) ([]user, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, steam_id, coalesce(retroachievements_username, '') FROM users`)
+	rows, err := s.pool.Query(ctx, `SELECT id, steam_id, coalesce(retroachievements_username, ''), coalesce(xbox_xuid, '') FROM users`)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +134,7 @@ func (s pgStore) allUsers(ctx context.Context) ([]user, error) {
 	var us []user
 	for rows.Next() {
 		var u user
-		if err := rows.Scan(&u.ID, &u.SteamID, &u.RAUsername); err != nil {
+		if err := rows.Scan(&u.ID, &u.SteamID, &u.RAUsername, &u.XboxXUID); err != nil {
 			return nil, err
 		}
 		us = append(us, u)
@@ -137,10 +142,13 @@ func (s pgStore) allUsers(ctx context.Context) ([]user, error) {
 	return us, rows.Err()
 }
 
+// Sem conquistas gravadas primeiro: com a cota do OpenXBL (429) o sync é parcial e, sem isso, os mesmos títulos ocupariam toda rodada.
+// shortcut: jogo realmente sem conquistas também vai na frente e gasta uma requisição por rodada; guardar data do último sync se pesar.
 // playedGameIDs lista os jogos a consultar: na Steam, os com tempo registrado; nas demais plataformas, todos.
 // shortcut: jogo Steam com 0 minutos é ignorado; revisar se aparecer conquista nesses jogos.
 func (s pgStore) playedGameIDs(ctx context.Context, userID, provider string) ([]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT external_id FROM games WHERE user_id = $1 AND provider = $2 AND (playtime_minutes > 0 OR provider <> 'steam')`, userID, provider)
+	rows, err := s.pool.Query(ctx, `SELECT external_id FROM games WHERE user_id = $1 AND provider = $2 AND (playtime_minutes > 0 OR provider <> 'steam')
+		ORDER BY achievements_total, name`, userID, provider)
 	if err != nil {
 		return nil, err
 	}

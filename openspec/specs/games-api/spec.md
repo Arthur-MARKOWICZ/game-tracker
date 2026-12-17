@@ -57,3 +57,10 @@ Cada item SHALL trazer `id`, `provider` (`steam` ou `retroachievements`), `name`
 #### Scenario: Parâmetro inválido
 - **WHEN** `GET /games?sort=foo` é chamado
 - **THEN** a resposta é 400 no formato de erro do contrato
+
+### Requirement: Provider Xbox na lista de jogos
+`Game.provider` SHALL poder ser `xbox`, ao lado de `steam` e `retroachievements`, em `GET /games`, `GET /games/{id}` e no contrato `docs/openapi.yaml`.
+
+#### Scenario: Jogo Xbox listado
+- **WHEN** o usuário tem jogos sincronizados do Xbox
+- **THEN** eles aparecem em `GET /games` com `provider: "xbox"` junto dos demais

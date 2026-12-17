@@ -144,3 +144,63 @@ func TestPgRetroAchievements(t *testing.T) {
 		t.Errorf("jogos devem continuar: %d", len(gs))
 	}
 }
+
+func TestStoreXbox(t *testing.T) {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL não definida")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	s := pgStore{pool}
+	old := tokens
+	tokens = tokenCipher{key: make([]byte, 32)}
+	defer func() { tokens = old }()
+	var uid string
+	if err := pool.QueryRow(ctx, `INSERT INTO users (steam_id, display_name, game_details_public) VALUES ('t-xbox-1','a',true) RETURNING id`).Scan(&uid); err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Exec(ctx, `DELETE FROM users WHERE id = $1`, uid)
+
+	if err := s.connectXbox(ctx, uid, "KEY", "1", "Alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.upsertGames(ctx, uid, xboxProvider, []game{{externalID: "10", name: "Halo"}}); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	pool.QueryRow(ctx, `SELECT count(*) FROM playtime_snapshots p JOIN games g ON g.id = p.game_id WHERE g.user_id = $1 AND g.provider = $2`, uid, xboxProvider).Scan(&n)
+	if n != 0 {
+		t.Errorf("Xbox não deve ter snapshots, tem %d", n)
+	}
+	if err := s.connectXbox(ctx, uid, "KEY", "1", "Alice"); err != nil { // mesma conta: nada some
+		t.Fatal(err)
+	}
+	pool.QueryRow(ctx, `SELECT count(*) FROM games WHERE user_id = $1 AND provider = $2`, uid, xboxProvider).Scan(&n)
+	if n != 1 {
+		t.Fatalf("reconectar a mesma conta removeu jogos: %d", n)
+	}
+	if err := s.connectXbox(ctx, uid, "KEY2", "2", "Bob"); err != nil { // outra conta: jogos antigos saem
+		t.Fatal(err)
+	}
+	pool.QueryRow(ctx, `SELECT count(*) FROM games WHERE user_id = $1 AND provider = $2`, uid, xboxProvider).Scan(&n)
+	if n != 0 {
+		t.Errorf("trocar de conta deveria remover os jogos, restam %d", n)
+	}
+	us, _ := s.allUsers(ctx)
+	for _, u := range us {
+		if u.ID == uid && u.XboxXUID != "2" {
+			t.Errorf("allUsers xuid=%q", u.XboxXUID)
+		}
+	}
+	if err := s.disconnectXbox(ctx, uid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.token(ctx, uid, xboxProvider); err == nil {
+		t.Error("chave deveria ter sido apagada")
+	}
+}

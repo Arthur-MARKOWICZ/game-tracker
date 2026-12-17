@@ -73,6 +73,21 @@ func main() {
 		syncAchievements(ctx, c, pgStore{pool}, u, raProvider, u.RAUsername)
 		return nil
 	}
+	syncXbox := func(ctx context.Context, u user) error {
+		if u.XboxXUID == "" {
+			return nil
+		}
+		key, err := (pgStore{pool}).token(ctx, u.ID, xboxProvider)
+		if err != nil {
+			return err
+		}
+		c := newHTTPXbox(key)
+		if err := syncXboxGames(ctx, c, pgStore{pool}, u.ID, u.XboxXUID); err != nil {
+			return err
+		}
+		syncAchievements(ctx, c, pgStore{pool}, u, xboxProvider, u.XboxXUID)
+		return nil
+	}
 	syncSteam := func(ctx context.Context, u user) error {
 		gs, err := syncGames(ctx, u)
 		if err != nil || len(gs) == 0 { // perfil privado: sem conquistas a buscar
@@ -83,7 +98,7 @@ func main() {
 	}
 	if cfg.steamAPIKey != "" && cfg.syncInterval > 0 {
 		go runSyncLoop(context.Background(), cfg.syncInterval, (pgStore{pool}).allUsers, func(ctx context.Context, u user) error {
-			return syncEach(ctx, u, syncSteam, syncRA)
+			return syncEach(ctx, u, syncSteam, syncRA, syncXbox)
 		})
 	}
 	ra := raHandlers{
@@ -101,12 +116,29 @@ func main() {
 			return nil
 		},
 	}
+	xbox := xboxHandlers{
+		store:  pgStore{pool},
+		client: func(key string) xboxClient { return newHTTPXbox(key) },
+		sync: func(ctx context.Context, u user, xuid string, c xboxClient) error {
+			if err := syncXboxGames(ctx, c, pgStore{pool}, u.ID, xuid); err != nil {
+				return err
+			}
+			go func() {
+				bg, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+				defer cancel()
+				syncAchievements(bg, c, pgStore{pool}, u, xboxProvider, xuid)
+			}()
+			return nil
+		},
+	}
 	if cfg.steamAPIKey != "" {
 		a.loginURL = st.loginURL()
 	}
 	a.routes(mux)
 	mux.HandleFunc("PUT /integrations/retroachievements", a.require(ra.connect))
 	mux.HandleFunc("DELETE /integrations/retroachievements", a.require(ra.disconnect))
+	mux.HandleFunc("PUT /integrations/xbox", a.require(xbox.connect))
+	mux.HandleFunc("DELETE /integrations/xbox", a.require(xbox.disconnect))
 	mux.HandleFunc("GET /games", a.require(gamesHandler(pgStore{pool})))
 	mux.HandleFunc("GET /games/{gameId}/achievements", a.require(gameDetail(pgStore{pool}, (pgStore{pool}).listAchievements)))
 	mux.HandleFunc("GET /games/{gameId}/playtime", a.require(gameDetail(pgStore{pool}, (pgStore{pool}).listPlaytime)))
