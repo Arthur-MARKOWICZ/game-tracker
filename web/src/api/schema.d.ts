@@ -193,6 +193,13 @@ export interface components {
             unlocked: boolean;
             /** Format: date-time */
             unlockedAt?: string | null;
+            /** @description Conquista oculta; a Steam não informa a descrição enquanto ela está bloqueada. */
+            hidden?: boolean;
+            /**
+             * Format: float
+             * @description Percentual global de jogadores que desbloquearam a conquista.
+             */
+            rarityPercent?: number;
         };
         PlaytimePoint: {
             /** Format: date-time */

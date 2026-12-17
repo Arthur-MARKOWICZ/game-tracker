@@ -5,3 +5,5 @@ import type { paths } from "./schema";
 export const api = createClient<paths>({ baseUrl: "", credentials: "include" });
 
 export class UnauthorizedError extends Error {}
+
+export class NotFoundError extends Error {}

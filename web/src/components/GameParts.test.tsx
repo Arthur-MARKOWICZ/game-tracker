@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import type { Game } from "../lib/games";
 import { formatHours, formatPercent, GameRow } from "./GameParts";
@@ -14,7 +15,7 @@ describe("formatação coerente com os filtros", () => {
 
 describe("capa", () => {
   it("usa img com carregamento preguiçoso", () => {
-    const { container } = render(<ul><GameRow game={g({ imageUrl: "https://x.test/a b(1).jpg" })} /></ul>);
+    const { container } = render(<MemoryRouter><ul><GameRow game={g({ imageUrl: "https://x.test/a b(1).jpg" })} /></ul></MemoryRouter>);
     const img = container.querySelector("img")!;
     expect(img).toHaveAttribute("loading", "lazy");
     // URL com espaço/parêntese vai em atributo src, não dentro de url() de CSS.

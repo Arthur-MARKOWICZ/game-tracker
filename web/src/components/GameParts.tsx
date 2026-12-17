@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import type { Achievement } from "../lib/achievements";
 import type { Game } from "../lib/games";
 
 // Abaixo de 1 h não arredonda para "0 h": 0 hora exata é o que define "Nunca jogados".
@@ -25,11 +27,13 @@ export function Progress({ game }: { game: Game }) {
 export function GameRow({ game }: { game: Game }) {
   return (
     <li className={`game${game.completionPercent === 100 ? " done" : ""}`}>
-      <Cover game={game} />
-      <span className="name">{game.name}</span>
-      <span className="hours mono">{formatHours(game.hoursPlayed)}</span>
-      <Progress game={game} />
-      <span className="pct mono">{formatPercent(game.completionPercent)}</span>
+      <Link to={`/games/${encodeURIComponent(game.id)}`} className="gamelink">
+        <Cover game={game} />
+        <span className="name">{game.name}</span>
+        <span className="hours mono">{formatHours(game.hoursPlayed)}</span>
+        <Progress game={game} />
+        <span className="pct mono">{formatPercent(game.completionPercent)}</span>
+      </Link>
     </li>
   );
 }
@@ -42,15 +46,34 @@ export function Shelf({ games }: { games: Game[] }) {
       <div className="shelf">
         {games.map((g) => (
           <article key={g.id} className={`card${g.completionPercent === 100 ? " done" : ""}`}>
-            <Cover game={g} />
-            <div className="row">
-              <span className="name title">{g.name}</span>
-              <span className="mono">{formatHours(g.hoursPlayed)} · {formatPercent(g.completionPercent)}</span>
-            </div>
+            <Link to={`/games/${encodeURIComponent(g.id)}`} className="cardlink">
+              <Cover game={g} />
+              <div className="row">
+                <span className="name title">{g.name}</span>
+                <span className="mono">{formatHours(g.hoursPlayed)} · {formatPercent(g.completionPercent)}</span>
+              </div>
+            </Link>
             <Progress game={g} />
           </article>
         ))}
       </div>
     </section>
+  );
+}
+
+export function AchievementItem({ a }: { a: Achievement }) {
+  const description = a.description || (a.hidden && !a.unlocked ? "Conquista oculta" : "");
+  return (
+    <li className={`ach${a.unlocked ? "" : " locked"}`}>
+      <div className="cover" aria-hidden="true">{a.iconUrl ? <img src={a.iconUrl} alt="" loading="lazy" decoding="async" /> : a.name.charAt(0).toUpperCase()}</div>
+      <div className="txt">
+        <span className="name">{a.name}</span>
+        {description && <span className="desc">{description}</span>}
+      </div>
+      <div className="meta mono">
+        {a.unlocked && a.unlockedAt && <span>{new Date(a.unlockedAt).toLocaleDateString("pt-BR")}</span>}
+        {a.rarityPercent != null && <span>{a.rarityPercent.toFixed(1).replace(".", ",")}% dos jogadores</span>}
+      </div>
+    </li>
   );
 }
