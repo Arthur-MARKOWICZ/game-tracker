@@ -23,11 +23,11 @@
 
 ## 5. Infra na VPS e vps-infra (outro repo)
 
-- [ ] 5.1 Bootstrap (você, na VPS): `/srv/game-tracker` com dono `VPS_USER`, DNS A de `game-tracker.arthurmlopes.systems`, usuário no grupo `docker`
-- [ ] 5.2 `vps-infra`: `nginx/game-tracker.conf` (proxy `127.0.0.1:9280`, TLS certbot), linha no inventário do README, alvo `/health` no job `blackbox`; instalar o vhost e emitir o certificado
+- [x] 5.1 Bootstrap (você, na VPS): `/srv/game-tracker` com dono `VPS_USER`, DNS A de `game-tracker.arthurmlopes.systems`, usuário no grupo `docker`
+- [x] 5.2 `vps-infra`: `nginx/game-tracker.conf` (proxy `127.0.0.1:9280`, TLS certbot), linha no inventário do README, alvo `/health` no job `blackbox`; instalar o vhost e emitir o certificado
 - [x] 5.3 Atualizar `CLAUDE.md`/README do game-tracker com os comandos e o fluxo de deploy
 
 ## 6. Primeiro deploy
 
-- [ ] 6.1 Merge em `main`, acompanhar CI e deploy, conferir `https://game-tracker.arthurmlopes.systems/health`
-- [ ] 6.2 Login Steam ponta a ponta, sync de um perfil público e persistência após `compose restart`
+- [x] 6.1 Merge em `main`, acompanhar CI e deploy, conferir `https://game-tracker.arthurmlopes.systems/health`
+- [x] 6.2 Login Steam ponta a ponta, sync de um perfil público e persistência após `compose restart`

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Verificação em push e pull request
-O CI SHALL rodar, em todo push e pull request, os testes do backend contra um Postgres de serviço (incluindo os que usam `TEST_DATABASE_URL`), os testes do web e a validação de `docs/openapi.yaml`, e falhar se qualquer um falhar.
+O CI SHALL rodar, em todo push para `main` e em todo pull request, os testes do backend contra um Postgres de serviço (incluindo os que usam `TEST_DATABASE_URL`), os testes do web e a validação de `docs/openapi.yaml`, e falhar se qualquer um falhar.
 
 #### Scenario: Tudo passa
 - **WHEN** um pull request tem testes e contrato válidos

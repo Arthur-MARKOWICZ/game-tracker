@@ -160,7 +160,8 @@ jobs:
           # Token do próprio job (vale só durante a execução); sai do host ao final.
           printf '%s' "$GHCR_TOKEN" | ssh vps "docker login ghcr.io -u '$GHCR_USER' --password-stdin"
           ssh vps "cd $REMOTE_DIR && docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d --wait --remove-orphans"
-          ssh vps "docker logout ghcr.io; docker image prune -f >/dev/null"
+          # Remove só imagens antigas do game-tracker (a atual fica); o host é compartilhado, então nada de prune global.
+          ssh vps "docker logout ghcr.io; docker images --format '{{.Repository}}:{{.Tag}}' | grep '^ghcr.io/arthur-markowicz/game-tracker/' | grep -v ':$DEPLOY_SHA\$' | xargs -r docker rmi || true"
 
       - name: Diagnostics
         if: failure()
