@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Origem única em produção
-O sistema SHALL ser servido em `https://game-tracker.arthurmlopes.systems` por uma única origem: o container web entrega o SPA e encaminha ao backend as rotas da API (`/auth`, `/me`, `/games`, `/friends`, `/health`). O backend e o Postgres MUST NOT publicar porta no host; só o web escuta, em `127.0.0.1`, atrás do nginx do host que termina o TLS.
+O sistema SHALL ser servido em `https://game-tracker.arthurmlopes.systems` por uma única origem: o container web entrega o SPA e encaminha ao backend as rotas da API (`/auth`, `/me`, `/games`, `/friends`, `/stats`, `/integrations`, `/health`). O backend e o Postgres MUST NOT publicar porta no host; só o web escuta, em `127.0.0.1`, atrás do nginx do host que termina o TLS.
 
 #### Scenario: Navegação do navegador numa rota do SPA
 - **WHEN** o navegador abre `/games/123` (cabeçalho `Accept: text/html`)
