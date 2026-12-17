@@ -13,7 +13,7 @@
 ## 3. CI
 
 - [x] 3.1 `.github/workflows/ci.yml`: job backend (Postgres de serviço, `TEST_DATABASE_URL`, `go vet`, `go test`), job web (`npm ci`, `npm test`, `npm run build`), job `lint-api`
-- [ ] 3.2 Rodar o CI num branch/PR e confirmar verde; confirmar que uma falha de teste derruba o job
+- [x] 3.2 Rodar o CI num branch/PR e confirmar verde; confirmar que uma falha de teste derruba o job
 
 ## 4. Deploy
 
