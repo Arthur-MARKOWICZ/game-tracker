@@ -48,6 +48,11 @@ describe("login", () => {
   });
 });
 
+it("tem link para o dashboard", async () => {
+  setup({ games: [g("a")] });
+  expect(await screen.findByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/dashboard");
+});
+
 describe("aviso de perfil privado", () => {
   it("aparece quando gameDetailsPublic é falso", async () => {
     setup({ me: me(false), games: [g("a")] });

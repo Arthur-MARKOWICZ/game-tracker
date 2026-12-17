@@ -146,6 +146,19 @@ paths:
                 items: { $ref: "#/components/schemas/PlaytimePoint" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /stats/playtime:
+    get:
+      operationId: getPlaytimeStats
+      tags: [games]
+      summary: Horas por semana (últimas 12) e jogos mais jogados
+      description: Semanas de segunda a domingo (UTC), da mais antiga à atual. Horas derivadas dos snapshots; o primeiro snapshot de cada jogo é só linha de base.
+      responses:
+        "200":
+          description: Estatísticas de tempo jogado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlaytimeStats" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 components:
   securitySchemes:
     sessionCookie:
@@ -240,3 +253,26 @@ components:
       properties:
         capturedAt: { type: string, format: date-time }
         hoursPlayed: { type: number, format: float, minimum: 0 }
+    PlaytimeStats:
+      type: object
+      required: [weeks, topGames]
+      properties:
+        weeks:
+          type: array
+          items:
+            type: object
+            required: [weekStart, hours]
+            properties:
+              weekStart: { type: string, format: date, description: Segunda-feira da semana (UTC). }
+              hours: { type: number, format: float, minimum: 0 }
+        topGames:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [id, name, hours]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              imageUrl: { type: string, format: uri }
+              hours: { type: number, format: float, minimum: 0 }

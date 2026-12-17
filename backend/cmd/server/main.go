@@ -71,6 +71,7 @@ func main() {
 		a.loginURL = st.loginURL()
 	}
 	a.routes(mux)
+	mux.HandleFunc("GET /stats/playtime", a.require(statsHandler(pgStore{pool}, time.Now)))
 	log.Printf("listening on :%s", cfg.port)
 	// shortcut: sem graceful shutdown, adicionar quando houver requisições longas
 	srv := &http.Server{Addr: ":" + cfg.port, Handler: mux, ReadHeaderTimeout: 5 * time.Second}

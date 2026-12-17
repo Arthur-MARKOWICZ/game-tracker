@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { UnauthorizedError } from "../api/client";
 import { useGames, useMe } from "../api/queries";
 import { GameRow, Shelf } from "../components/GameParts";
@@ -49,6 +49,7 @@ export function LibraryPage() {
               <p>{all.length} jogos · {Math.round(hours).toLocaleString("pt-BR")} h jogadas · {achievements.toLocaleString("pt-BR")} conquistas</p>
             )}
           </div>
+          <Link to="/dashboard" className="btn link">Dashboard</Link>
           <select className="btn" aria-label="Ordenar" value={sort} onChange={(e) => setSort(e.target.value)}>
             {SORTS.map((s) => <option key={s.value} value={s.value}>Ordenar: {s.label}</option>)}
           </select>

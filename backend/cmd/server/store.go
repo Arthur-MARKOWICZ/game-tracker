@@ -194,3 +194,46 @@ func (s pgStore) upsertAchievements(ctx context.Context, userID, provider, exter
 	}
 	return tx.Commit(ctx)
 }
+
+func (s pgStore) weeklyMaxes(ctx context.Context, userID string) ([]weekMax, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT g.id, date_trunc('week', p.captured_at AT TIME ZONE 'UTC'), max(p.playtime_minutes)
+		FROM playtime_snapshots p JOIN games g ON g.id = p.game_id
+		WHERE g.user_id = $1
+		GROUP BY g.id, 2`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []weekMax
+	for rows.Next() {
+		var m weekMax
+		if err := rows.Scan(&m.gameID, &m.weekStart, &m.minutes); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func (s pgStore) topGames(ctx context.Context, userID string, limit int) ([]topGame, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, name, coalesce(image_url, ''), playtime_minutes
+		FROM games WHERE user_id = $1 AND playtime_minutes > 0
+		ORDER BY playtime_minutes DESC, name LIMIT $2`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []topGame
+	for rows.Next() {
+		var g topGame
+		var m int
+		if err := rows.Scan(&g.ID, &g.Name, &g.ImageURL, &m); err != nil {
+			return nil, err
+		}
+		g.Hours = float64(m) / 60
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}

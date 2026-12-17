@@ -102,3 +102,9 @@ select.btn { padding-right: 8px; }
 .ach .meta { display: flex; flex-direction: column; align-items: flex-end; }
 .ach.locked .cover { opacity: .5; }
 .ach.locked .name { color: var(--text-soft); font-weight: 500; }
+
+.btn.link { display: inline-flex; align-items: center; text-decoration: none; }
+.chart { width: 100%; max-width: 720px; height: auto; margin-top: 12px; }
+.chart .barfill { fill: var(--accent); }
+.chart text { fill: var(--text-muted); font-size: 10px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; padding: 0; }

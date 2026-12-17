@@ -20,3 +20,5 @@ export const useAchievements = (gameId: string, enabled = true) =>
     retry,
     enabled,
   });
+export const usePlaytimeStats = () =>
+  useQuery({ queryKey: ["playtime-stats"], queryFn: () => unwrap(api.GET("/stats/playtime")), retry });

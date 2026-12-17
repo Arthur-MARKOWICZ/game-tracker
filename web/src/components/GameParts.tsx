@@ -6,7 +6,7 @@ import type { Game } from "../lib/games";
 export const formatHours = (h: number) => (h > 0 && h < 1 ? "<1 h" : `${Math.round(h).toLocaleString("pt-BR")} h`);
 export const formatPercent = (p: number | null | undefined) => (p == null ? "—" : `${Math.floor(p)}%`);
 
-export function Cover({ game }: { game: Game }) {
+export function Cover({ game }: { game: Pick<Game, "name" | "imageUrl"> }) {
   return (
     <div className="cover" aria-hidden="true">
       {game.imageUrl ? <img src={game.imageUrl} alt="" loading="lazy" decoding="async" /> : game.name.charAt(0).toUpperCase()}
