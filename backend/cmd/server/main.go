@@ -39,7 +39,16 @@ func main() {
 		if err != nil {
 			return err
 		}
-		return pgStore{pool}.upsertGames(ctx, u.ID, "steam", gs)
+		if err := (pgStore{pool}).upsertGames(ctx, u.ID, "steam", gs); err != nil {
+			return err
+		}
+		// Segundo plano: centenas de jogos estourariam o timeout do login.
+		go func() {
+			bg, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			defer cancel()
+			syncAchievements(bg, st, pgStore{pool}, u, "steam")
+		}()
+		return nil
 	}
 	if cfg.steamAPIKey != "" {
 		a.loginURL = st.loginURL()

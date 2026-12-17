@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -149,9 +150,97 @@ type game struct {
 	playtimeMinutes, playtime2WeeksMinutes int
 }
 
-// provider é o contrato mínimo de uma plataforma; a issue 4 acrescenta conquistas e tempo.
+// achievement é uma conquista de um jogo, já unida ao progresso do usuário e à raridade global.
+type achievement struct {
+	apiName, name, description, iconURL string
+	hidden, unlocked                    bool
+	unlockedAt                          *time.Time
+	rarityPercent                       float64
+}
+
+// provider é o contrato mínimo de uma plataforma; a issue 4 acrescenta tempo.
 type provider interface {
 	games(ctx context.Context, externalUserID string) ([]game, error)
+	// achievements devolve lista vazia, sem erro, para jogo sem conquistas.
+	achievements(ctx context.Context, externalUserID, externalGameID string) ([]achievement, error)
+}
+
+// completion é o percentual de conquistas desbloqueadas; nil quando o jogo não tem conquistas.
+func completion(unlocked, total int) *float64 {
+	if total == 0 {
+		return nil
+	}
+	p := math.Round(float64(unlocked)/float64(total)*10000) / 100
+	return &p
+}
+
+func (s *httpSteam) achievements(ctx context.Context, steamID, appID string) ([]achievement, error) {
+	// O esquema vem primeiro: GetPlayerAchievements responde 400 para jogo sem conquistas.
+	var schema struct {
+		Game struct {
+			Stats struct {
+				Achievements []struct {
+					Name, DisplayName, Description, Icon, IconGray string
+					Hidden                                         int
+				} `json:"achievements"`
+			} `json:"availableGameStats"`
+		} `json:"game"`
+	}
+	if err := s.getJSON(ctx, "/ISteamUserStats/GetSchemaForGame/v2/", url.Values{"appid": {appID}, "l": {"english"}}, &schema); err != nil {
+		return nil, err
+	}
+	def := schema.Game.Stats.Achievements
+	if len(def) == 0 {
+		return nil, nil
+	}
+	var mine struct {
+		PlayerStats struct {
+			Achievements []struct {
+				APIName    string `json:"apiname"`
+				Achieved   int    `json:"achieved"`
+				UnlockTime int64  `json:"unlocktime"`
+			} `json:"achievements"`
+		} `json:"playerstats"`
+	}
+	if err := s.getJSON(ctx, "/ISteamUserStats/GetPlayerAchievements/v1/", url.Values{"steamid": {steamID}, "appid": {appID}}, &mine); err != nil {
+		return nil, err
+	}
+	var global struct {
+		AP struct {
+			Achievements []struct {
+				Name    string      `json:"name"`
+				Percent json.Number `json:"percent"` // número ou string, conforme a versão da API
+			} `json:"achievements"`
+		} `json:"achievementpercentages"`
+	}
+	if err := s.getJSON(ctx, "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/", url.Values{"gameid": {appID}}, &global); err != nil {
+		return nil, err
+	}
+	rarity := map[string]float64{}
+	for _, g := range global.AP.Achievements {
+		if f, err := g.Percent.Float64(); err == nil {
+			rarity[g.Name] = f
+		}
+	}
+	done := map[string]int64{}
+	for _, m := range mine.PlayerStats.Achievements {
+		if m.Achieved == 1 {
+			done[m.APIName] = m.UnlockTime
+		}
+	}
+	out := make([]achievement, 0, len(def))
+	for _, d := range def {
+		a := achievement{apiName: d.Name, name: d.DisplayName, description: d.Description, iconURL: d.IconGray, hidden: d.Hidden == 1, rarityPercent: rarity[d.Name]}
+		if at, ok := done[d.Name]; ok {
+			a.unlocked, a.iconURL = true, d.Icon
+			if at > 0 {
+				t := time.Unix(at, 0).UTC()
+				a.unlockedAt = &t
+			}
+		}
+		out = append(out, a)
+	}
+	return out, nil
 }
 
 // games devolve lista vazia, sem erro, quando "Detalhes do jogo" é privado.

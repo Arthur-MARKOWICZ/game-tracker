@@ -103,3 +103,66 @@ func (s pgStore) upsertGames(ctx context.Context, userID, provider string, games
 	}
 	return tx.Commit(ctx)
 }
+
+// playedGameIDs lista os appids com tempo registrado.
+// shortcut: jogo com 0 minutos é ignorado; revisar se aparecer conquista nesses jogos.
+func (s pgStore) playedGameIDs(ctx context.Context, userID, provider string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT external_id FROM games WHERE user_id = $1 AND provider = $2 AND playtime_minutes > 0`, userID, provider)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// shortcut: conquistas removidas pela Steam ficam no banco; limpar quando importar.
+func (s pgStore) upsertAchievements(ctx context.Context, userID, provider, externalGameID string, as []achievement) error {
+	unlocked := 0
+	for _, a := range as {
+		if a.unlocked {
+			unlocked++
+		}
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var gameID string
+	err = tx.QueryRow(ctx, `
+		UPDATE games SET achievements_unlocked = $4, achievements_total = $5, completion_percent = $6
+		WHERE user_id = $1 AND provider = $2 AND external_id = $3 RETURNING id`,
+		userID, provider, externalGameID, unlocked, len(as), completion(unlocked, len(as))).Scan(&gameID)
+	if err != nil {
+		return err
+	}
+	b := &pgx.Batch{}
+	for _, a := range as {
+		b.Queue(`
+			INSERT INTO achievements (game_id, api_name, name, description, icon_url, hidden, rarity_percent, unlocked, unlocked_at)
+			VALUES ($1, $2, $3, $4, NULLIF($5, ''), $6, $7, $8, $9)
+			ON CONFLICT (game_id, api_name) DO UPDATE
+			SET name = EXCLUDED.name, description = EXCLUDED.description, icon_url = EXCLUDED.icon_url, hidden = EXCLUDED.hidden,
+			    rarity_percent = EXCLUDED.rarity_percent, unlocked = EXCLUDED.unlocked, unlocked_at = EXCLUDED.unlocked_at`,
+			gameID, a.apiName, a.name, a.description, a.iconURL, a.hidden, a.rarityPercent, a.unlocked, a.unlockedAt)
+	}
+	res := tx.SendBatch(ctx, b)
+	for range as {
+		if _, err := res.Exec(); err != nil {
+			res.Close()
+			return err
+		}
+	}
+	if err := res.Close(); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

@@ -225,6 +225,15 @@ components:
         iconUrl: { type: string, format: uri }
         unlocked: { type: boolean }
         unlockedAt: { type: string, format: date-time, nullable: true }
+        hidden:
+          type: boolean
+          description: Conquista oculta; a Steam não informa a descrição enquanto ela está bloqueada.
+        rarityPercent:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 100
+          description: Percentual global de jogadores que desbloquearam a conquista.
     PlaytimePoint:
       type: object
       required: [capturedAt, hoursPlayed]

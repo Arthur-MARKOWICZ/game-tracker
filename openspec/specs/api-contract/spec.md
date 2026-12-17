@@ -50,3 +50,10 @@ Todas as respostas de erro do contrato, exceto o 503 de `/health` (que mantém `
 #### Scenario: Erro padronizado
 - **WHEN** qualquer resposta 4xx ou 5xx, exceto o 503 de `/health`, é consultada no contrato
 - **THEN** ela referencia o schema de erro compartilhado
+
+### Requirement: Raridade e ocultação de conquistas
+O schema de conquista SHALL informar a raridade global (percentual de jogadores que a desbloquearam) e se a conquista é oculta, além de ícone, desbloqueio e data.
+
+#### Scenario: Schema de conquista
+- **WHEN** o schema `Achievement` é consultado
+- **THEN** ele inclui os campos de raridade global (0 a 100) e de conquista oculta
