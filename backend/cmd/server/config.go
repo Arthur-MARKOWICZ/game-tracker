@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"strings"
@@ -13,6 +14,7 @@ type config struct {
 	steamAPIKey  string        // opcional: sem ela só o login responde 500
 	appURL       string        // origem que o navegador vê; sem barra final
 	syncInterval time.Duration // 0 desliga o job periódico
+	tokenKey     []byte        // 32 bytes (AES-256); nil = tokens de terceiros indisponíveis
 }
 
 func loadConfig(getenv func(string) string) (config, error) {
@@ -38,6 +40,13 @@ func loadConfig(getenv func(string) string) (config, error) {
 			return config{}, fmt.Errorf("SYNC_INTERVAL must be a duration of 0 or at least 1m, got %q", v)
 		}
 		c.syncInterval = d
+	}
+	if v := getenv("TOKEN_ENCRYPTION_KEY"); v != "" {
+		k, err := base64.StdEncoding.DecodeString(v)
+		if err != nil || len(k) != 32 {
+			return config{}, errors.New("TOKEN_ENCRYPTION_KEY must be 32 bytes in base64")
+		}
+		c.tokenKey = k
 	}
 	return c, nil
 }

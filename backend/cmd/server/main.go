@@ -30,6 +30,7 @@ func main() {
 		log.Fatal(err)
 	}
 
+	tokens = tokenCipher{key: cfg.tokenKey}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", healthHandler(pool))
 	st := newHTTPSteam(cfg.steamAPIKey, cfg.appURL)
