@@ -94,6 +94,37 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /integrations/retroachievements:
+    put:
+      operationId: connectRetroAchievements
+      tags: [user]
+      summary: Conecta a conta RetroAchievements
+      description: Valida username e API key no RetroAchievements, grava a chave cifrada e sincroniza os jogos antes de responder (conquistas seguem em segundo plano). O RA não informa tempo jogado; seus jogos vêm com 0 horas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, apiKey]
+              properties:
+                username: { type: string }
+                apiKey: { type: string }
+      responses:
+        "204": { description: Conta conectada }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: disconnectRetroAchievements
+      tags: [user]
+      summary: Desconecta a conta RetroAchievements
+      description: Apaga a chave e o username; os jogos já sincronizados continuam.
+      responses:
+        "204": { description: Conta desconectada (ou já não estava conectada) }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /games:
     get:
       operationId: listGames
@@ -217,12 +248,15 @@ components:
         gameDetailsPublic:
           type: boolean
           description: Falso se o perfil Steam não tem "Detalhes do jogo" público; os clientes devem avisar.
+        retroachievementsUsername:
+          type: string
+          description: Presente quando a conta RetroAchievements está conectada.
     Game:
       type: object
       required: [id, provider, name, hoursPlayed, playingNow]
       properties:
         id: { type: string }
-        provider: { type: string, enum: [steam] }
+        provider: { type: string, enum: [steam, retroachievements] }
         name: { type: string }
         imageUrl: { type: string, format: uri }
         hoursPlayed: { type: number, format: float, minimum: 0 }

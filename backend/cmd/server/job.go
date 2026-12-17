@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 )
@@ -38,4 +39,13 @@ func runSyncLoop(ctx context.Context, interval time.Duration, list func(context.
 		case <-time.After(interval):
 		}
 	}
+}
+
+// syncEach roda todas as sincronizações do usuário; a falha de uma não impede as outras.
+func syncEach(ctx context.Context, u user, fns ...func(context.Context, user) error) error {
+	var errs []error
+	for _, f := range fns {
+		errs = append(errs, f(ctx, u))
+	}
+	return errors.Join(errs...)
 }

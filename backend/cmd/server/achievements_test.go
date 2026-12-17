@@ -108,7 +108,7 @@ func (f *fakeAchStore) upsertAchievements(_ context.Context, _, _, id string, _ 
 
 func TestSyncAchievementsSkipsFailedGame(t *testing.T) {
 	st := &fakeAchStore{ids: []string{"1", "2", "3"}}
-	syncAchievements(context.Background(), fakeAchProvider{failID: "2"}, st, user{ID: "u", SteamID: "765"}, "steam")
+	syncAchievements(context.Background(), fakeAchProvider{failID: "2"}, st, user{ID: "u", SteamID: "765"}, "steam", "765")
 	sort.Strings(st.saved)
 	if len(st.saved) != 2 || st.saved[0] != "1" || st.saved[1] != "3" {
 		t.Fatalf("saved %v", st.saved)
@@ -117,7 +117,7 @@ func TestSyncAchievementsSkipsFailedGame(t *testing.T) {
 
 func TestSyncAchievementsNoGames(t *testing.T) {
 	st := &fakeAchStore{}
-	syncAchievements(context.Background(), fakeAchProvider{}, st, user{}, "steam")
+	syncAchievements(context.Background(), fakeAchProvider{}, st, user{}, "steam", "")
 	if len(st.saved) != 0 {
 		t.Fatalf("saved %v", st.saved)
 	}

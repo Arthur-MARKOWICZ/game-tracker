@@ -21,7 +21,7 @@ Expõe pela API os jogos do usuário autenticado, com horas e progresso de conqu
 - **THEN** a resposta é 401
 
 ### Requirement: Campos de cada jogo
-Cada item SHALL trazer `id`, `provider` (`steam`), `name`, `imageUrl` (omitido se não houver), `hoursPlayed` em horas (minutos totais / 60), `playingNow` verdadeiro quando há minutos jogados nas últimas duas semanas, `achievementsUnlocked`, `achievementsTotal` e `completionPercent` (nulo quando o jogo não tem conquistas).
+Cada item SHALL trazer `id`, `provider` (`steam` ou `retroachievements`), `name`, `imageUrl` (omitido se não houver), `hoursPlayed` em horas (minutos totais / 60), `playingNow` verdadeiro quando há minutos jogados nas últimas duas semanas, `achievementsUnlocked`, `achievementsTotal` e `completionPercent` (nulo quando o jogo não tem conquistas).
 
 #### Scenario: Conversão de horas
 - **WHEN** um jogo tem 90 minutos totais
@@ -34,6 +34,10 @@ Cada item SHALL trazer `id`, `provider` (`steam`), `name`, `imageUrl` (omitido s
 #### Scenario: Jogo sem conquistas
 - **WHEN** um jogo não tem conquistas sincronizadas
 - **THEN** `completionPercent` é nulo e `achievementsTotal` é 0
+
+#### Scenario: Jogo de outra plataforma
+- **WHEN** o usuário tem jogos Steam e RetroAchievements
+- **THEN** `GET /games` lista os dois, cada um com seu `provider`
 
 ### Requirement: Filtro e ordenação
 `GET /games` SHALL aceitar `filter` (`completed` = `completionPercent` 100; `playing` = `playingNow` verdadeiro), `sort` (`name`, `hours`, `completion`; padrão `name`) e `order` (`asc`, `desc`; padrão `asc`). Na ordenação por `completion`, jogos sem percentual MUST ficar no fim em qualquer ordem. Valor fora desses conjuntos MUST responder 400.

@@ -17,6 +17,7 @@ type user struct {
 	DisplayName       string `json:"displayName"`
 	AvatarURL         string `json:"avatarUrl,omitempty"`
 	GameDetailsPublic bool   `json:"gameDetailsPublic"`
+	RAUsername        string `json:"retroachievementsUsername,omitempty"`
 }
 
 type userStore interface {
@@ -51,14 +52,17 @@ func (s pgStore) createSession(ctx context.Context, tokenHash []byte, userID str
 
 func (s pgStore) userBySession(ctx context.Context, tokenHash []byte) (user, error) {
 	var u user
-	var avatar *string
+	var avatar, ra *string
 	err := s.pool.QueryRow(ctx, `
-		SELECT u.id, u.steam_id, u.display_name, u.avatar_url, u.game_details_public
+		SELECT u.id, u.steam_id, u.display_name, u.avatar_url, u.game_details_public, u.retroachievements_username
 		FROM sessions s JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1 AND s.expires_at > now()`, tokenHash).
-		Scan(&u.ID, &u.SteamID, &u.DisplayName, &avatar, &u.GameDetailsPublic)
+		Scan(&u.ID, &u.SteamID, &u.DisplayName, &avatar, &u.GameDetailsPublic, &ra)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return user{}, errNoSession
+	}
+	if ra != nil {
+		u.RAUsername = *ra
 	}
 	if avatar != nil {
 		u.AvatarURL = *avatar
@@ -101,6 +105,7 @@ func (s pgStore) upsertGames(ctx context.Context, userID, provider string, games
 	if err := res.Close(); err != nil {
 		return err
 	}
+	// Só a Steam informa tempo; o RA não ganha snapshots.
 	// shortcut: um snapshot por jogo a cada sync, sem poda; compactar quando a tabela passar de milhões de linhas.
 	ids := make([]string, len(games))
 	for i, g := range games {
@@ -108,7 +113,7 @@ func (s pgStore) upsertGames(ctx context.Context, userID, provider string, games
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO playtime_snapshots (game_id, playtime_minutes)
-		SELECT id, playtime_minutes FROM games WHERE user_id = $1 AND provider = $2 AND external_id = ANY($3)`,
+		SELECT id, playtime_minutes FROM games WHERE user_id = $1 AND provider = $2 AND external_id = ANY($3) AND provider = 'steam'`,
 		userID, provider, ids); err != nil {
 		return err
 	}
@@ -116,7 +121,7 @@ func (s pgStore) upsertGames(ctx context.Context, userID, provider string, games
 }
 
 func (s pgStore) allUsers(ctx context.Context) ([]user, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, steam_id FROM users`)
+	rows, err := s.pool.Query(ctx, `SELECT id, steam_id, coalesce(retroachievements_username, '') FROM users`)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +129,7 @@ func (s pgStore) allUsers(ctx context.Context) ([]user, error) {
 	var us []user
 	for rows.Next() {
 		var u user
-		if err := rows.Scan(&u.ID, &u.SteamID); err != nil {
+		if err := rows.Scan(&u.ID, &u.SteamID, &u.RAUsername); err != nil {
 			return nil, err
 		}
 		us = append(us, u)
@@ -132,10 +137,10 @@ func (s pgStore) allUsers(ctx context.Context) ([]user, error) {
 	return us, rows.Err()
 }
 
-// playedGameIDs lista os appids com tempo registrado.
-// shortcut: jogo com 0 minutos é ignorado; revisar se aparecer conquista nesses jogos.
+// playedGameIDs lista os jogos a consultar: na Steam, os com tempo registrado; nas demais plataformas, todos.
+// shortcut: jogo Steam com 0 minutos é ignorado; revisar se aparecer conquista nesses jogos.
 func (s pgStore) playedGameIDs(ctx context.Context, userID, provider string) ([]string, error) {
-	rows, err := s.pool.Query(ctx, `SELECT external_id FROM games WHERE user_id = $1 AND provider = $2 AND playtime_minutes > 0`, userID, provider)
+	rows, err := s.pool.Query(ctx, `SELECT external_id FROM games WHERE user_id = $1 AND provider = $2 AND (playtime_minutes > 0 OR provider <> 'steam')`, userID, provider)
 	if err != nil {
 		return nil, err
 	}

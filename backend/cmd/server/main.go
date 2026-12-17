@@ -53,24 +53,60 @@ func main() {
 		go func() {
 			bg, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 			defer cancel()
-			syncAchievements(bg, st, pgStore{pool}, u, "steam")
+			syncAchievements(bg, st, pgStore{pool}, u, "steam", u.SteamID)
 		}()
+		return nil
+	}
+	// RA: a chave é de cada usuário (cifrada no banco); sem username não há o que sincronizar.
+	syncRA := func(ctx context.Context, u user) error {
+		if u.RAUsername == "" {
+			return nil
+		}
+		key, err := (pgStore{pool}).token(ctx, u.ID, raProvider)
+		if err != nil {
+			return err
+		}
+		c := newHTTPRA(u.RAUsername, key)
+		if err := syncRAGames(ctx, c, pgStore{pool}, u.ID, u.RAUsername); err != nil {
+			return err
+		}
+		syncAchievements(ctx, c, pgStore{pool}, u, raProvider, u.RAUsername)
+		return nil
+	}
+	syncSteam := func(ctx context.Context, u user) error {
+		gs, err := syncGames(ctx, u)
+		if err != nil || len(gs) == 0 { // perfil privado: sem conquistas a buscar
+			return err
+		}
+		syncAchievements(ctx, st, pgStore{pool}, u, "steam", u.SteamID)
 		return nil
 	}
 	if cfg.steamAPIKey != "" && cfg.syncInterval > 0 {
 		go runSyncLoop(context.Background(), cfg.syncInterval, (pgStore{pool}).allUsers, func(ctx context.Context, u user) error {
-			gs, err := syncGames(ctx, u)
-			if err != nil || len(gs) == 0 { // perfil privado: sem conquistas a buscar
+			return syncEach(ctx, u, syncSteam, syncRA)
+		})
+	}
+	ra := raHandlers{
+		store:  pgStore{pool},
+		client: func(username, key string) raClient { return newHTTPRA(username, key) },
+		sync: func(ctx context.Context, u user, username string, c raClient) error {
+			if err := syncRAGames(ctx, c, pgStore{pool}, u.ID, username); err != nil {
 				return err
 			}
-			syncAchievements(ctx, st, pgStore{pool}, u, "steam")
+			go func() {
+				bg, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+				defer cancel()
+				syncAchievements(bg, c, pgStore{pool}, u, raProvider, username)
+			}()
 			return nil
-		})
+		},
 	}
 	if cfg.steamAPIKey != "" {
 		a.loginURL = st.loginURL()
 	}
 	a.routes(mux)
+	mux.HandleFunc("PUT /integrations/retroachievements", a.require(ra.connect))
+	mux.HandleFunc("DELETE /integrations/retroachievements", a.require(ra.disconnect))
 	mux.HandleFunc("GET /games", a.require(gamesHandler(pgStore{pool})))
 	mux.HandleFunc("GET /games/{gameId}/achievements", a.require(gameDetail(pgStore{pool}, (pgStore{pool}).listAchievements)))
 	mux.HandleFunc("GET /games/{gameId}/playtime", a.require(gameDetail(pgStore{pool}, (pgStore{pool}).listPlaytime)))

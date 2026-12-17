@@ -14,7 +14,7 @@ type achievementStore interface {
 const achievementWorkers = 5
 
 // syncAchievements busca as conquistas dos jogos com tempo registrado; a falha de um jogo só vai para o log.
-func syncAchievements(ctx context.Context, p provider, st achievementStore, u user, providerName string) {
+func syncAchievements(ctx context.Context, p provider, st achievementStore, u user, providerName, externalUserID string) {
 	ids, err := st.playedGameIDs(ctx, u.ID, providerName)
 	if err != nil {
 		log.Printf("sync achievements: %v", err)
@@ -27,7 +27,7 @@ func syncAchievements(ctx context.Context, p provider, st achievementStore, u us
 		go func() {
 			defer wg.Done()
 			for id := range jobs {
-				as, err := p.achievements(ctx, u.SteamID, id)
+				as, err := p.achievements(ctx, externalUserID, id)
 				if err == nil {
 					err = st.upsertAchievements(ctx, u.ID, providerName, id, as)
 				}
