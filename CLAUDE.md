@@ -27,6 +27,6 @@ Sistema para acompanhar jogos, horas e conquistas (Steam, RetroAchievements, Xbo
 - Deploy: push em `main` com CI verde roda `.github/workflows/deploy.yml` (imagens no GHCR por SHA, `.env` gerado dos secrets do Actions, `docker-compose.prod.yml` na VPS em `/srv/game-tracker`). Produção em origem única `https://game-tracker.arthurmlopes.systems` (container `web` serve o SPA e faz proxy da API; nginx+TLS do host no repo `vps-infra`). Contrato de variáveis e bootstrap: `env.prod.example`. Rollback: `workflow_dispatch` com o SHA anterior.
 
 ## Skills e fluxo
-- Fluxo: `grill-me` (esclarecer) → `openspec-propose` → implementar → `ship-changes` (apply → verify → code-review → archive).
+- Fluxo: `grill-me` (esclarecer) → `openspec-propose` → implementar → `ship-changes` (testes TDD → apply → suíte completa → verify + code-review + security-review em paralelo → archive).
 - UI: `design-taste`, `impeccable`, `ui-ux-pro-max`. React: `vercel-react-best-practices`, `vercel-composition-patterns`. Go: `golang-pro`. Android: `compose-performance`, `android-navigation-3`, `android-edge-to-edge`.
 - Skills de terceiros foram lidas antes de copiar; não adicione nenhuma que baixe/execute binários.
